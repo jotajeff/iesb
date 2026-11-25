@@ -64,6 +64,10 @@ final class LogService
             $perfil = 'sistema';
         }
 
-        $this->repository->registrar($usuarioId, $perfil, $acao, $entidade, $entidadeId, $descricao, $sucesso);
+        try {
+            $this->repository->registrar($usuarioId, $perfil, $acao, $entidade, $entidadeId, $descricao, $sucesso);
+        } catch (\Throwable $e) {
+            error_log('[LOG] Falha ao registrar auditoria: ' . $e->getMessage());
+        }
     }
 }

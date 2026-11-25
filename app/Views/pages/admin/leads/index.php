@@ -86,6 +86,7 @@ $statusLabel = $ativoFiltro === 2 ? 'leads não ativos' : 'leads ativos';
               $leadId = (int) ($lead['id'] ?? 0);
               $nome = trim((string) ($lead['nome'] ?? ''));
               $telefone = trim((string) ($lead['telefone'] ?? ''));
+              $email = trim((string) ($lead['email'] ?? ''));
               $interesse = trim((string) ($lead['interesse'] ?? ''));
               $cidade = trim((string) ($lead['cidade'] ?? ''));
               $pais = trim((string) ($lead['pais'] ?? ''));
@@ -110,12 +111,22 @@ $statusLabel = $ativoFiltro === 2 ? 'leads não ativos' : 'leads ativos';
 
                   <div class="lead-card__info">
                     <div class="lead-card__info-row">
-                      <span class="lead-card__label"><i class="bi bi-whatsapp me-1"></i>Telefone</span>
+                      <span class="lead-card__label"><i class="bi bi-whatsapp me-1"></i>WhatsApp</span>
                       <span class="lead-card__value">
                         <?php if ($whatsapp !== ''): ?>
                           <a href="https://wa.me/<?= htmlspecialchars($whatsapp, ENT_QUOTES, 'UTF-8') ?>" target="_blank" rel="noopener noreferrer"><?= htmlspecialchars(\App\Helpers\WhatsAppHelper::format($telefone), ENT_QUOTES, 'UTF-8') ?></a>
                         <?php else: ?>
                           <?= htmlspecialchars($telefone !== '' ? $telefone : '-', ENT_QUOTES, 'UTF-8') ?>
+                        <?php endif; ?>
+                      </span>
+                    </div>
+                    <div class="lead-card__info-row">
+                      <span class="lead-card__label"><i class="bi bi-envelope me-1"></i>E-mail</span>
+                      <span class="lead-card__value text-break">
+                        <?php if ($email !== ''): ?>
+                          <a href="mailto:<?= htmlspecialchars($email, ENT_QUOTES, 'UTF-8') ?>"><?= htmlspecialchars($email, ENT_QUOTES, 'UTF-8') ?></a>
+                        <?php else: ?>
+                          -
                         <?php endif; ?>
                       </span>
                     </div>

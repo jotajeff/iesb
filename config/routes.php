@@ -25,6 +25,7 @@ use App\Controllers\Admin\BannerAlunoController;
 use App\Controllers\Admin\ChamadaController;
 use App\Controllers\Admin\MaterialController;
 use App\Controllers\Admin\DocumentoController;
+use App\Controllers\Admin\DisciplinaObsController;
 use App\Controllers\Admin\LeadController;
 use App\Controllers\Admin\ProtocoloController as AdminProtocoloController;
 use App\Controllers\Admin\RecursoAulaController;
@@ -255,7 +256,9 @@ return static function (Router $router): void {
 
     $router->get('/admin/config/carousel', [ConfigController::class, 'carousel']);
     $router->get('/admin/config/carousel/editar', [ConfigController::class, 'editCarousel']);
+    $router->get('/admin/config/carousel/editar/{id}', [ConfigController::class, 'editCarousel']);
     $router->post('/admin/config/carousel/salvar', [ConfigController::class, 'updateCarousel']);
+    $router->post('/admin/config/carousel/atualizar', [ConfigController::class, 'updateCarousel']);
     $router->post('/admin/config/carousel/deletar', [ConfigController::class, 'deleteCarouselItem']);
 
     $router->get('/admin/config/noticias', [NoticiaController::class, 'index']);
@@ -295,6 +298,13 @@ return static function (Router $router): void {
     $router->get('/admin/config/categoria', [ConfigController::class, 'categoria']);
     $router->get('/admin/config/categoria/edit', [ConfigController::class, 'editCategoria']);
     $router->post('/admin/config/categoria/update', [ConfigController::class, 'updateCategoria']);
+
+    $router->get('/admin/config/disciplina-obs', [DisciplinaObsController::class, 'index']);
+    $router->get('/admin/config/disciplina-obs/novo', [DisciplinaObsController::class, 'editar']);
+    $router->get('/admin/config/disciplina-obs/editar', [DisciplinaObsController::class, 'editar']);
+    $router->get('/admin/config/disciplina-obs/editar/{id}', [DisciplinaObsController::class, 'editar']);
+    $router->post('/admin/config/disciplina-obs/salvar', [DisciplinaObsController::class, 'salvar']);
+    $router->post('/admin/config/disciplina-obs/atualizar', [DisciplinaObsController::class, 'salvar']);
 
     $router->get('/admin/config/cliente', [ConfigController::class, 'cliente']);
     $router->get('/admin/config/cliente/editar', [ConfigController::class, 'editCliente']);

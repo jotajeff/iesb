@@ -215,11 +215,24 @@ final class ConfigController extends Controller
         }
 
         $id = (int) ($this->input('id', 0) ?: ($_GET['id'] ?? 0));
+
+        if ($id <= 0) {
+            $query = (string) parse_url((string) ($_SERVER['REQUEST_URI'] ?? ''), PHP_URL_QUERY);
+            if ($query !== '') {
+                parse_str($query, $params);
+                $id = (int) ($params['id'] ?? 0);
+            }
+        }
+
         $item = $id > 0 ? $this->carouselService->findItem($id) : null;
 
         if ($id > 0 && !$item) {
-            Session::setFlash('flash', 'Item não encontrado.');
-            $this->redirect('/admin/config/carousel');
+            http_response_code(404);
+            $this->render('pages/admin/config/carousel/nao_encontrado', [
+                'title' => 'Item do carrossel não encontrado',
+                'currentRoute' => '/admin/config/carousel',
+                'itemId' => $id,
+            ], 'admin');
             return;
         }
 
@@ -238,40 +251,99 @@ final class ConfigController extends Controller
         }
 
         $id = (int) $this->input('id', 0);
+        $permissao = $id > 0 ? 'editar' : 'inserir';
+
+        if (!(new AuthService())->hasPermission('/admin/config/carousel', $permissao)) {
+            Session::setFlash('flash', 'Acesso negado.');
+            $this->redirect('/admin/config/carousel');
+            return;
+        }
+
         $link = trim((string) $this->input('link', ''));
         $titulo = trim((string) $this->input('titulo', ''));
         $ordem = (int) $this->input('ordem', 0);
-        $ativo = (string) $this->input('ativo', 'S');
-        $target = trim((string) $this->input('target', '_self'));
+        $ativo = (int) $this->input('ativo', 1) === 1 ? 1 : 0;
+        $target = $this->input('target', '_self') === '_blank' ? '_blank' : '_self';
         $user = Session::get('user');
         $userId = (int) ($user['id'] ?? 1);
+        $itemAtual = $id > 0 ? $this->carouselService->findItem($id) : null;
+
+        if ($id > 0 && $itemAtual === null) {
+            Session::setFlash('flash', 'Item não encontrado.');
+            $this->redirect('/admin/config/carousel');
+            return;
+        }
 
         $imagemPath = '';
-
+        $destPath = '';
         $file = $_FILES['imagem'] ?? null;
-        if ($file && $file['error'] === UPLOAD_ERR_OK) {
-            $ext = strtolower(pathinfo($file['name'], PATHINFO_EXTENSION));
-            $allowed = ['jpg', 'jpeg', 'png', 'gif', 'webp'];
-            if (in_array($ext, $allowed, true)) {
+
+        if (is_array($file)) {
+            $uploadError = (int) ($file['error'] ?? UPLOAD_ERR_NO_FILE);
+
+            if ($uploadError !== UPLOAD_ERR_NO_FILE) {
+                $mensagensErro = [
+                    UPLOAD_ERR_INI_SIZE => 'A imagem excede o limite de upload do servidor (' . ini_get('upload_max_filesize') . ').',
+                    UPLOAD_ERR_FORM_SIZE => 'A imagem excede o limite permitido pelo formulário.',
+                    UPLOAD_ERR_PARTIAL => 'O envio da imagem foi interrompido. Tente novamente.',
+                    UPLOAD_ERR_NO_TMP_DIR => 'O servidor não possui diretório temporário para upload.',
+                    UPLOAD_ERR_CANT_WRITE => 'O servidor não conseguiu gravar a imagem.',
+                    UPLOAD_ERR_EXTENSION => 'O upload da imagem foi bloqueado pelo servidor.',
+                ];
+
+                if ($uploadError !== UPLOAD_ERR_OK) {
+                    $this->redirecionarFormularioCarousel($id, $mensagensErro[$uploadError] ?? 'Não foi possível enviar a imagem.');
+                    return;
+                }
+
+                $ext = strtolower(pathinfo((string) ($file['name'] ?? ''), PATHINFO_EXTENSION));
+                $allowed = ['jpg', 'jpeg', 'png', 'gif', 'webp'];
+
+                if (!in_array($ext, $allowed, true)) {
+                    $this->redirecionarFormularioCarousel($id, 'Formato não permitido. Use JPG, PNG, GIF ou WEBP.');
+                    return;
+                }
+
                 $filename = 'carousel-item-' . time() . '-' . bin2hex(random_bytes(4)) . '.' . $ext;
                 $destDir = dirname(__DIR__, 3) . '/public/assets/img/carousel';
-                if (!is_dir($destDir)) {
-                    mkdir($destDir, 0755, true);
+
+                if (!is_dir($destDir) && !mkdir($destDir, 0755, true) && !is_dir($destDir)) {
+                    $this->redirecionarFormularioCarousel($id, 'Não foi possível criar a pasta de imagens do carrossel.');
+                    return;
                 }
+
+                if (!is_writable($destDir)) {
+                    $this->redirecionarFormularioCarousel($id, 'A pasta de imagens do carrossel não possui permissão de escrita.');
+                    return;
+                }
+
                 $destPath = $destDir . '/' . $filename;
-                if (move_uploaded_file($file['tmp_name'], $destPath)) {
-                    $imagemPath = 'assets/img/carousel/' . $filename;
+
+                if (!move_uploaded_file((string) $file['tmp_name'], $destPath)) {
+                    $this->redirecionarFormularioCarousel($id, 'Falha ao salvar a imagem enviada.');
+                    return;
                 }
+
+                $imagemPath = 'assets/img/carousel/' . $filename;
             }
+        }
+
+        if ($id <= 0 && $imagemPath === '') {
+            $this->redirecionarFormularioCarousel(0, 'Selecione uma imagem para cadastrar o item.');
+            return;
         }
 
         $data = [
             'id' => $id,
             'id_carousel' => 1,
             'titulo' => $titulo,
+            'subtitulo' => (string) ($itemAtual['subtitulo'] ?? ''),
             'link' => $link,
             'target' => $target,
+            'texto_botao' => (string) ($itemAtual['texto_botao'] ?? ''),
             'ordem' => $ordem,
+            'data_inicio' => $itemAtual['data_inicio'] ?? null,
+            'data_fim' => $itemAtual['data_fim'] ?? null,
             'ativo' => $ativo,
             'criado_por' => $userId,
         ];
@@ -279,16 +351,21 @@ final class ConfigController extends Controller
         if ($imagemPath !== '') {
             $data['imagem'] = $imagemPath;
         } elseif ($id > 0) {
-            $existing = $this->carouselService->findItem($id);
-            $data['imagem'] = (string) ($existing['imagem'] ?? '');
+            $data['imagem'] = (string) ($itemAtual['imagem'] ?? '');
         }
 
         $itemId = $this->carouselService->saveCarouselItem($data);
 
         if ($itemId <= 0) {
-            Session::setFlash('flash', 'Erro ao salvar item.');
-            $suffix = $id > 0 ? '?id=' . $id : '';
-            $this->redirect('/admin/config/carousel/editar' . $suffix);
+            if ($destPath !== '' && is_file($destPath)) {
+                @unlink($destPath);
+            }
+
+            $erro = $this->carouselService->carouselLastError();
+            $mensagem = $erro !== null && $erro !== ''
+                ? 'Erro ao salvar item: ' . $erro
+                : 'Erro ao salvar item em carousel_item.';
+            $this->redirecionarFormularioCarousel($id, $mensagem);
             return;
         }
 
@@ -296,7 +373,7 @@ final class ConfigController extends Controller
         $this->logService->log($acao, 'carousel_item', $itemId, ($id > 0 ? 'Item atualizado' : 'Item criado') . ': ' . ($titulo ?: 'sem título'));
 
         Session::setFlash('flash', $id > 0 ? 'Item atualizado com sucesso.' : 'Item criado com sucesso.');
-        $this->redirect('/admin/config/carousel/editar?id=' . $itemId);
+        $this->redirect('/admin/config/carousel');
     }
 
     public function deleteCarouselItem(): void
@@ -700,6 +777,12 @@ final class ConfigController extends Controller
         $user = Session::get('user');
         $userId = (int) ($user['id'] ?? 0);
         return in_array($userId, [1, 6, 7], true);
+    }
+
+    private function redirecionarFormularioCarousel(int $id, string $mensagem): void
+    {
+        Session::setFlash('flash', $mensagem);
+        $this->redirect('/admin/config/carousel/editar' . ($id > 0 ? '/' . $id : ''));
     }
 
     private function isStaff(): bool

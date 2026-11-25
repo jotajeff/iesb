@@ -190,6 +190,7 @@ Não há testes, linting, typecheck ou CI.
 - Filtro de origem Brasil/Todos (`?pais=br|todos`) via partial `_filtro_pais.php`; período por `month`/`year`.
 - `UserAgentParserService` classifica `device` (Mobile/Tablet/Desktop), `os` e `browser`; `App\Support\UiIconHelper` mapeia cada valor para ícone Bootstrap.
 - `/admin/visitas/analytics` mostra países, cidades, dispositivos, sistemas e navegadores. A seção final **Perfil** (`analytics.php`) exibe 3 cards — Dispositivo, Sistema e Navegador — com o item mais acessado do período, ícone central estilizado (gradiente + círculo translúcido), contagem, percentual e barra de progresso.
+- **Geolocalização**: `visitas_paginas.country_code/country/city` (self-healing em `VisitaRepository::ensureSchema()`). `VisitTrackerService` preenche após a resposta (shutdown) e `VisitaService` só resolve IPs sem geo, usando o endpoint em lote e persistindo o resultado — relatórios não devem chamar a API por linha. Backfill dos registros antigos: `php scripts/backfill_visita_geo.php`.
 
 ## Portal Aluno
 

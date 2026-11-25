@@ -111,7 +111,10 @@ final class CursoPagamentoService
      */
     public function listarPorCursoComDesconto(int $idCurso): array
     {
-        $planos = $this->listarPorCurso($idCurso);
+        $planos = array_values(array_filter(
+            $this->listarPorCurso($idCurso),
+            static fn (array $pagamento): bool => (int) ($pagamento['ativo'] ?? 0) === 1
+        ));
 
         return array_map(fn (array $pagamento): array => $this->enriquecerComDesconto($pagamento), $planos);
     }

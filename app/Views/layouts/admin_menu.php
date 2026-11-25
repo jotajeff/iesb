@@ -34,13 +34,13 @@
           <?php if ($can('/admin') || $can('/admin/dashboard')): ?>
             <li class="nav-item"><a class="nav-link <?= ($currentRoute ?? '') === '/admin' || ($currentRoute ?? '') === '/admin/dashboard' ? 'active' : '' ?>" href="/admin/dashboard"><i class="bi bi-speedometer2 me-1"></i>Dashboard</a></li>
           <?php endif; ?>
-          <?php foreach ($groups as $group): ?>
+            <?php foreach ($groups as $group): ?>
             <?php $label = $group['label']; $icon = $group['icon']; $visibleItems = $group['items']; ?>
-            <?php $groupActive = false; foreach ($visibleItems as $item) { if (str_starts_with((string) ($currentRoute ?? ''), (string) $item['rota'])) { $groupActive = true; break; } } ?>
+            <?php $groupActive = false; foreach ($visibleItems as $menuItem) { if (str_starts_with((string) ($currentRoute ?? ''), (string) $menuItem['rota'])) { $groupActive = true; break; } } ?>
             <li class="nav-item dropdown">
               <a class="nav-link dropdown-toggle <?= $groupActive ? 'active' : '' ?>" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false"><i class="bi <?= htmlspecialchars($icon, ENT_QUOTES, 'UTF-8') ?> me-1"></i><?= htmlspecialchars($label, ENT_QUOTES, 'UTF-8') ?></a>
               <ul class="dropdown-menu">
-                <?php foreach ($visibleItems as $item): $route = (string) $item['rota']; $itemLabel = (string) $item['nome']; $itemIcon = (string) ($item['icone'] ?? 'bi-circle'); ?>
+                <?php foreach ($visibleItems as $menuItem): $route = (string) $menuItem['rota']; $itemLabel = (string) $menuItem['nome']; $itemIcon = (string) ($menuItem['icone'] ?? 'bi-circle'); ?>
                   <li><a class="dropdown-item" href="<?= htmlspecialchars($route, ENT_QUOTES, 'UTF-8') ?>"><i class="bi <?= htmlspecialchars($itemIcon, ENT_QUOTES, 'UTF-8') ?> me-1"></i><?= htmlspecialchars($itemLabel, ENT_QUOTES, 'UTF-8') ?></a></li>
                 <?php endforeach; ?>
               </ul>

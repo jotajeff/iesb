@@ -13,6 +13,7 @@ $coordenadores = $coordenadores ?? [];
 $professores = $professores ?? [];
 $imagens = $imagens ?? [];
 $isPos = $nivelSlug === 'pos-graduacao';
+$exibirBannerBlackFriday = (int) ($curso['id'] ?? 0) === 84;
 ?>
 <section class="hero-section" id="home" style="min-height:50vh;position:relative;overflow:hidden;">
   <canvas id="particlesCanvas" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:1;"></canvas>
@@ -354,6 +355,9 @@ $isPos = $nivelSlug === 'pos-graduacao';
                 <i class="bi bi-tag-fill me-1"></i><?= number_format((float) ($descontoDestaque['desconto_percentual'] ?? 0), 2, ',', '.') ?>% de desconto até <?= date('d/m/Y', strtotime((string) ($descontoDestaque['desconto_data_limite'] ?? ''))) ?>
               </span>
             </div>
+          <?php endif; ?>
+          <?php if ($exibirBannerBlackFriday): ?>
+            <img src="/assets/img/banner/black-friday-iesb.png" alt="Black Friday IESB" class="img-fluid rounded-3 shadow-sm w-100 d-block mt-2 mb-3" loading="lazy">
           <?php endif; ?>
           <?php $slugPre = (string) ($curso['slug'] ?? ''); ?>
           <a class="btn btn-outline-primary w-100 justify-content-center d-flex align-items-center gap-2 mt-2" href="/pre-inscricao?curso_slug=<?= htmlspecialchars($slugPre !== '' ? $slugPre : (string) ((int) ($curso['id'] ?? 0)), ENT_QUOTES, 'UTF-8') ?>">

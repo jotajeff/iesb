@@ -71,8 +71,33 @@
                   <div class="row g-4">
                     <?php $cursosDisponiveis = $cursosDestaque ?? []; ?>
                     <?php if (empty($cursosDisponiveis)): ?>
-                      <div class="col-12 text-center text-muted" data-aos="fade-up" data-aos-delay="100">
-                        Nenhum curso disponível no momento.
+                      <?php
+                      $niveisHome = array_values(array_filter(
+                        $niveisMenu ?? [],
+                        static fn (array $nivel): bool => (int) ($nivel['ativo'] ?? 0) === 1
+                      ));
+                      ?>
+                      <div class="col-12 text-center" data-aos="fade-up" data-aos-delay="100">
+                        <?php if (!empty($niveisHome)): ?>
+                          <p class="text-muted mb-3">Explore os cursos disponíveis por nível:</p>
+                          <div class="d-flex flex-wrap justify-content-center gap-3">
+                            <?php foreach ($niveisHome as $nivel): ?>
+                              <?php
+                              $nivelId = (int) ($nivel['id'] ?? 0);
+                              $nivelSlug = trim((string) ($nivel['slug'] ?? ''));
+                              $nivelUrl = $nivelSlug !== ''
+                                ? '/cursos/' . rawurlencode($nivelSlug)
+                                : '/cursos?nivel_id=' . $nivelId;
+                              ?>
+                              <a class="btn btn-outline-custom" href="<?= htmlspecialchars($nivelUrl, ENT_QUOTES, 'UTF-8') ?>">
+                                <i class="bi bi-journal-bookmark"></i>
+                                <?= htmlspecialchars((string) ($nivel['nome'] ?? '-'), ENT_QUOTES, 'UTF-8') ?>
+                              </a>
+                            <?php endforeach; ?>
+                          </div>
+                        <?php else: ?>
+                          <span class="text-muted">Nenhum curso disponível no momento.</span>
+                        <?php endif; ?>
                       </div>
                     <?php else: ?>
                       <?php foreach ($cursosDisponiveis as $index => $course): ?>
@@ -240,7 +265,7 @@
                         <i class="bi bi-x-lg" aria-hidden="true"></i>
                       </button>
                       <h2 class="lead-modal__title" id="leadCaptureTitle">
-                        Novos cursos <span>estão chegando!</span>
+                        Novos cursos de <span>PÓS GRADUAÇÃO</span> estão chegando!
                       </h2>
                       <p class="lead-modal__subtitle" id="leadCaptureDesc">
                         Deixe seus dados e conte o que você gostaria de estudar. Assim que tivermos novidades, avisaremos você em primeira mão.
@@ -271,7 +296,7 @@
                           </div>
 
                           <div class="lead-modal__field">
-                            <label class="lead-modal__label" for="leadTelefone">Telefone</label>
+                            <label class="lead-modal__label" for="leadTelefone">WhatsApp</label>
                             <div class="lead-modal__control">
                               <i class="bi bi-whatsapp" aria-hidden="true"></i>
                               <input
@@ -288,17 +313,36 @@
                           </div>
 
                           <div class="lead-modal__field">
+                            <label class="lead-modal__label" for="leadEmail">E-mail</label>
+                            <div class="lead-modal__control">
+                              <i class="bi bi-envelope" aria-hidden="true"></i>
+                              <input
+                                class="lead-modal__input"
+                                id="leadEmail"
+                                name="email"
+                                type="email"
+                                maxlength="50"
+                                autocomplete="email"
+                                placeholder="seu@email.com"
+                                required>
+                            </div>
+                          </div>
+
+                          <div class="lead-modal__field">
                             <label class="lead-modal__label" for="leadInteresse">Interesse</label>
                             <div class="lead-modal__control">
                               <i class="bi bi-bookmark-star" aria-hidden="true"></i>
-                              <input
-                                class="lead-modal__input"
-                                id="leadInteresse"
-                                name="interesse"
-                                type="text"
-                                maxlength="100"
-                                placeholder="Tributário, DP, Simples ........"
-                                required>
+                              <select class="lead-modal__input lead-modal__select" id="leadInteresse" name="interesse" required>
+                                <option value="" disabled selected>Selecione o curso de interesse</option>
+                                <option value="Reforma Tributária">Reforma Tributária</option>
+                                <option value="Departamento Pessoal">Departamento Pessoal</option>
+                                <option value="Simples Nacional">Simples Nacional</option>
+                                <option value="Perícia Judicial e Extra Judicial">Perícia Judicial e Extra Judicial</option>
+                                <option value="Pericia Financeira">Pericia Financeira</option>
+                                <option value="Perícia Trabalhista">Perícia Trabalhista</option>
+                                <option value="IFRS">IFRS</option>
+                                <option value="Outros">Outros</option>
+                              </select>
                             </div>
                           </div>
 
@@ -405,12 +449,12 @@
                 .lead-modal__title {
                   position: relative;
                   z-index: 1;
-                  max-width: 12ch;
+                  max-width: 24ch;
                   margin: 0;
                   padding-right: 2.5rem;
-                  font-size: clamp(1.7rem, 4vw, 2.3rem);
+                  font-size: clamp(1.45rem, 3.4vw, 1.9rem);
                   font-weight: 800;
-                  line-height: 1.08;
+                  line-height: 1.12;
                   letter-spacing: -0.03em;
                   color: #f5f3e8;
                   text-wrap: balance;
@@ -487,6 +531,11 @@
 
                 .lead-modal__input:user-invalid {
                   border-color: #c94b4b;
+                }
+
+                .lead-modal__select {
+                  padding-right: 2.4rem;
+                  cursor: pointer;
                 }
 
                 .lead-modal__honeypot {
@@ -608,6 +657,7 @@
 
                   .lead-modal__title {
                     padding-right: 2rem;
+                    font-size: 1.35rem;
                   }
                 }
 
@@ -706,7 +756,7 @@
 
                     if (!form.checkValidity()) {
                       form.classList.add('was-validated');
-                      showError('Preencha nome, telefone e interesse para continuar.');
+                      showError('Preencha nome, WhatsApp, e-mail e interesse para continuar.');
                       return;
                     }
 

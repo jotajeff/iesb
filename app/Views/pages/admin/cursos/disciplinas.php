@@ -31,11 +31,23 @@
         <input type="number" name="ordem" class="form-control" value="<?= (int) ($disciplina['ordem'] ?? 0) ?>" min="0" required>
       </div>
 
-      <div class="col-md-3">
+      <div class="col-md-2">
         <label class="form-label">Ativo</label>
         <select name="ativo" class="form-select">
           <option value="1" <?= (int) ($disciplina['ativo'] ?? 1) == 1 ? 'selected' : '' ?>>Sim</option>
           <option value="0" <?= (int) ($disciplina['ativo'] ?? 1) == 0 ? 'selected' : '' ?>>Não</option>
+        </select>
+      </div>
+
+      <?php $observacaoSelecionada = (int) ($disciplina['observacao'] ?? 0); ?>
+      <div class="col-md-6">
+        <label class="form-label">Observação</label>
+        <select name="observacao" class="form-select">
+          <option value="0">— Nenhuma —</option>
+          <?php foreach (($observacoes ?? []) as $observacao): ?>
+            <?php $obsId = (int) ($observacao['id'] ?? 0); ?>
+            <option value="<?= $obsId ?>" <?= $observacaoSelecionada === $obsId ? 'selected' : '' ?>><?= htmlspecialchars((string) ($observacao['observacao'] ?? ''), ENT_QUOTES, 'UTF-8') ?></option>
+          <?php endforeach; ?>
         </select>
       </div>
 

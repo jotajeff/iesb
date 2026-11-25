@@ -11,6 +11,7 @@ if (!isset($situacoes[$situacaoAtual])) {
 }
 $nome = trim((string) ($lead['nome'] ?? ''));
 $telefone = trim((string) ($lead['telefone'] ?? ''));
+$email = trim((string) ($lead['email'] ?? ''));
 $interesse = trim((string) ($lead['interesse'] ?? ''));
 $cidade = trim((string) ($lead['cidade'] ?? ''));
 $pais = trim((string) ($lead['pais'] ?? ''));
@@ -67,7 +68,7 @@ $comentariosTotal = (int) ($comentariosTotal ?? count($comentarios));
           <div class="row g-3">
             <div class="col-md-6">
               <div class="lead-data-box">
-                <span class="lead-data-box__label">Telefone</span>
+                <span class="lead-data-box__label">WhatsApp</span>
                 <span class="lead-data-box__value">
                   <?php if ($whatsapp !== ''): ?>
                     <a href="https://wa.me/<?= htmlspecialchars($whatsapp, ENT_QUOTES, 'UTF-8') ?>" target="_blank" rel="noopener noreferrer">
@@ -75,6 +76,20 @@ $comentariosTotal = (int) ($comentariosTotal ?? count($comentarios));
                     </a>
                   <?php else: ?>
                     <?= htmlspecialchars($telefone !== '' ? $telefone : '-', ENT_QUOTES, 'UTF-8') ?>
+                  <?php endif; ?>
+                </span>
+              </div>
+            </div>
+            <div class="col-md-6">
+              <div class="lead-data-box">
+                <span class="lead-data-box__label">E-mail</span>
+                <span class="lead-data-box__value text-break">
+                  <?php if ($email !== ''): ?>
+                    <a href="mailto:<?= htmlspecialchars($email, ENT_QUOTES, 'UTF-8') ?>">
+                      <i class="bi bi-envelope me-1"></i><?= htmlspecialchars($email, ENT_QUOTES, 'UTF-8') ?>
+                    </a>
+                  <?php else: ?>
+                    -
                   <?php endif; ?>
                 </span>
               </div>
@@ -91,7 +106,7 @@ $comentariosTotal = (int) ($comentariosTotal ?? count($comentarios));
                 <span class="lead-data-box__value"><?= htmlspecialchars($criadoEmFormatado, ENT_QUOTES, 'UTF-8') ?></span>
               </div>
             </div>
-            <div class="col-md-6">
+            <div class="col-12">
               <div class="lead-data-box">
                 <span class="lead-data-box__label">Localização</span>
                 <span class="lead-data-box__value"><?= htmlspecialchars($bandeira, ENT_QUOTES, 'UTF-8') ?> <?= htmlspecialchars($localizacao, ENT_QUOTES, 'UTF-8') ?></span>

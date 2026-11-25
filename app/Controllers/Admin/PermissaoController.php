@@ -35,10 +35,19 @@ final class PermissaoController extends Controller
             $idFuncao = (int) ($funcoes[0]['id'] ?? 0);
         }
 
+        $modulos = $this->permissaoService->modulos();
+        usort(
+            $modulos,
+            static fn (array $a, array $b): int => strcasecmp(
+                trim((string) ($a['nome'] ?? '')),
+                trim((string) ($b['nome'] ?? ''))
+            )
+        );
+
         $this->render('pages/admin/permissoes/index', [
             'title' => 'Permissões',
             'currentRoute' => '/admin/permissoes',
-            'modulos' => $this->permissaoService->modulos(),
+            'modulos' => $modulos,
             'funcoes' => $funcoes,
             'moduloEdicao' => $idModulo > 0 ? $this->permissaoService->modulo($idModulo) : null,
             'funcaoEdicao' => $idFuncaoEdicao > 0 ? $this->permissaoService->funcao($idFuncaoEdicao) : null,

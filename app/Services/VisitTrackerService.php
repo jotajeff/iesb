@@ -5,10 +5,13 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Core\Database;
+use App\Repositories\VisitaRepository;
 use PDO;
 
 final class VisitTrackerService
 {
+    private ?IpLocationService $ipLocation = null;
+
     public function track(string $method, string $requestUri): void
     {
         if (strtoupper($method) !== 'GET') {
@@ -68,9 +71,52 @@ final class VisitTrackerService
                 'data_visita' => $today,
                 'hora_visita' => date('H:i:s'),
             ]);
+
+            $this->scheduleGeo($ip);
         } catch (\Throwable) {
             // Tracking nunca deve derrubar a aplicação.
         }
+    }
+
+    /**
+     * Preenche a geolocalizacao sem atrasar a resposta ao visitante: usa o
+     * cache quando disponivel e, caso contrario, resolve apos a resposta.
+     */
+    private function scheduleGeo(string $ip): void
+    {
+        $location = $this->geo()->resolveCachedOnly($ip);
+        if ($location !== null) {
+            $this->persistGeo($ip, $location);
+            return;
+        }
+
+        register_shutdown_function(function () use ($ip): void {
+            try {
+                $this->persistGeo($ip, $this->geo()->resolve($ip));
+            } catch (\Throwable) {
+                // Enriquecimento de geo nunca deve gerar erro ao visitante.
+            }
+        });
+    }
+
+    private function persistGeo(string $ip, array $location): void
+    {
+        $country = trim((string) ($location['country'] ?? ''));
+        if ($country === '') {
+            return;
+        }
+
+        (new VisitaRepository())->updateGeoForIp(
+            $ip,
+            (string) ($location['country_code'] ?? ''),
+            $country,
+            (string) ($location['city'] ?? '')
+        );
+    }
+
+    private function geo(): IpLocationService
+    {
+        return $this->ipLocation ??= new IpLocationService();
     }
 
     private function shouldIgnorePath(string $path): bool

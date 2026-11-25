@@ -46,6 +46,7 @@ final class HomeController extends Controller
 
         $nome = preg_replace('/\s+/', ' ', trim((string) $this->input('nome', ''))) ?? '';
         $telefone = trim((string) $this->input('telefone', ''));
+        $email = trim((string) $this->input('email', ''));
         $interesse = preg_replace('/\s+/', ' ', trim((string) $this->input('interesse', ''))) ?? '';
         $telefoneDigitos = preg_replace('/\D+/', '', $telefone) ?? '';
 
@@ -59,7 +60,14 @@ final class HomeController extends Controller
         if (strlen($telefoneDigitos) < 10 || strlen($telefoneDigitos) > 11) {
             $this->json([
                 'success' => false,
-                'message' => 'Informe um telefone válido com DDD.',
+                'message' => 'Informe um WhatsApp válido com DDD.',
+            ], 422);
+        }
+
+        if ($email === '' || mb_strlen($email) > 50 || filter_var($email, FILTER_VALIDATE_EMAIL) === false) {
+            $this->json([
+                'success' => false,
+                'message' => 'Informe um e-mail válido.',
             ], 422);
         }
 
@@ -70,7 +78,7 @@ final class HomeController extends Controller
             ], 422);
         }
 
-        $id = $this->leadRepository->salvar($nome, $telefone, $interesse, $this->resolveIp());
+        $id = $this->leadRepository->salvar($nome, $telefone, $email, $interesse, $this->resolveIp());
 
         if ($id <= 0) {
             $this->json([

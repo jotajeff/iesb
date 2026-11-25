@@ -119,6 +119,15 @@ final class Router
         }
 
         $lastSegment = strtolower((string) basename($path));
+
+        // Rotas genéricas /salvar são usadas tanto para inclusão quanto
+        // para edição em alguns módulos. O ID oculto do formulário define
+        // a ação real e evita exigir permissão de inserir numa atualização.
+        if (in_array($lastSegment, ['salvar', 'save'], true)
+            && (int) ($_POST['id'] ?? 0) > 0) {
+            return 'editar';
+        }
+
         if (preg_match('/(excluir|deletar|remover|cancelar|desativar|alternar)/', $lastSegment)) {
             return 'excluir';
         }

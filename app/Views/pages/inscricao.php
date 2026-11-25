@@ -12,6 +12,7 @@ $linhaDigitavel = $linhaDigitavel ?? null;
 $billingType = $billingType ?? '';
 $asaasError = $asaasError ?? null;
 $idCurso = (int) ($curso['id'] ?? 0);
+$exibirBannerBlackFriday = $idCurso === 84;
 ?>
 <section class="hero-section" id="home" style="min-height:40vh;">
   <div class="hero-bg"></div>
@@ -124,32 +125,41 @@ $idCurso = (int) ($curso['id'] ?? 0);
               <?php if (!empty($pagamentos)): ?>
                 <hr class="my-4">
                 <h5 class="mb-3"><i class="bi bi-currency-dollar me-2"></i>Escolha o plano de pagamento</h5>
-                <div class="row g-2">
-                  <?php foreach ($pagamentos as $p): ?>
-                    <?php $descontoVigente = (bool) ($p['desconto_vigente'] ?? false); ?>
-                    <div class="col-md-6">
-                      <label class="d-block border rounded-3 p-3 cursor-pointer" style="cursor:pointer;transition:all .2s;" onmouseover="this.style.borderColor='var(--primary)'" onmouseout="this.style.borderColor=''">
-                        <div class="d-flex align-items-center gap-2 mb-1">
-                          <input type="radio" name="id_pagamento" value="<?= (int) ($p['id'] ?? 0) ?>" class="form-check-input"<?= ((int) ($dados['idPagamento'] ?? 0) === (int) ($p['id'] ?? 0)) ? ' checked' : '' ?> required>
-                          <strong class="small"><?= htmlspecialchars((string) ($p['descricao'] ?? ''), ENT_QUOTES, 'UTF-8') ?></strong>
+                <div class="row g-3 align-items-start">
+                  <div class="<?= $exibirBannerBlackFriday ? 'col-lg-8' : 'col-12' ?>">
+                    <div class="row g-2">
+                      <?php foreach ($pagamentos as $p): ?>
+                        <?php $descontoVigente = (bool) ($p['desconto_vigente'] ?? false); ?>
+                        <div class="col-md-6">
+                          <label class="d-block border rounded-3 p-3 cursor-pointer" style="cursor:pointer;transition:all .2s;" onmouseover="this.style.borderColor='var(--primary)'" onmouseout="this.style.borderColor=''">
+                            <div class="d-flex align-items-center gap-2 mb-1">
+                              <input type="radio" name="id_pagamento" value="<?= (int) ($p['id'] ?? 0) ?>" class="form-check-input"<?= ((int) ($dados['idPagamento'] ?? 0) === (int) ($p['id'] ?? 0)) ? ' checked' : '' ?> required>
+                              <strong class="small"><?= htmlspecialchars((string) ($p['descricao'] ?? ''), ENT_QUOTES, 'UTF-8') ?></strong>
+                            </div>
+                            <div class="d-flex justify-content-between ps-4">
+                              <span class="text-muted small"><?= (int) ($p['parcelas'] ?? 1) ?>x</span>
+                              <?php if ($descontoVigente): ?>
+                                <span class="fw-bold">R$ <?= number_format((float) ($p['valor_final'] ?? 0), 2, ',', '.') ?></span>
+                              <?php else: ?>
+                                <span class="fw-bold">R$ <?= number_format((float) ($p['valor'] ?? 0), 2, ',', '.') ?></span>
+                              <?php endif; ?>
+                            </div>
+                            <?php if ($descontoVigente): ?>
+                              <div class="small ps-4 mt-1">
+                                <span class="text-decoration-line-through text-muted">De R$ <?= number_format((float) ($p['valor_original'] ?? 0), 2, ',', '.') ?></span>
+                                <span class="badge bg-danger ms-1"><?= number_format((float) ($p['desconto_percentual'] ?? 0), 2, ',', '.') ?>% de desconto até <?= date('d/m/Y', strtotime((string) ($p['desconto_data_limite'] ?? ''))) ?></span>
+                              </div>
+                            <?php endif; ?>
+                          </label>
                         </div>
-                        <div class="d-flex justify-content-between ps-4">
-                          <span class="text-muted small"><?= (int) ($p['parcelas'] ?? 1) ?>x</span>
-                          <?php if ($descontoVigente): ?>
-                            <span class="fw-bold">R$ <?= number_format((float) ($p['valor_final'] ?? 0), 2, ',', '.') ?></span>
-                          <?php else: ?>
-                            <span class="fw-bold">R$ <?= number_format((float) ($p['valor'] ?? 0), 2, ',', '.') ?></span>
-                          <?php endif; ?>
-                        </div>
-                        <?php if ($descontoVigente): ?>
-                          <div class="small ps-4 mt-1">
-                            <span class="text-decoration-line-through text-muted">De R$ <?= number_format((float) ($p['valor_original'] ?? 0), 2, ',', '.') ?></span>
-                            <span class="badge bg-danger ms-1"><?= number_format((float) ($p['desconto_percentual'] ?? 0), 2, ',', '.') ?>% de desconto até <?= date('d/m/Y', strtotime((string) ($p['desconto_data_limite'] ?? ''))) ?></span>
-                          </div>
-                        <?php endif; ?>
-                      </label>
+                      <?php endforeach; ?>
                     </div>
-                  <?php endforeach; ?>
+                  </div>
+                  <?php if ($exibirBannerBlackFriday): ?>
+                    <div class="col-lg-4">
+                      <img src="/assets/img/banner/black-friday-iesb.png" alt="Black Friday IESB" class="img-fluid rounded-3 shadow-sm w-100" loading="lazy">
+                    </div>
+                  <?php endif; ?>
                 </div>
               <?php endif; ?>
 

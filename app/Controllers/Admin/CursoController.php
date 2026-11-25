@@ -8,6 +8,7 @@ use App\Core\Controller;
 use App\Services\CursoPagamentoService;
 use App\Services\CursoService;
 use App\Services\ConfigService;
+use App\Services\DisciplinaObsService;
 use App\Services\ImageService;
 use App\Services\LogService;
 use App\Services\AuthService;
@@ -298,7 +299,7 @@ final class CursoController extends Controller
             try {
                 $pdo = \App\Core\Database::connection();
                 if ($pdo instanceof \PDO) {
-                    $stmt = $pdo->prepare('SELECT id, nome, carga_horaria, ordem, ativo FROM disciplina WHERE id = :id AND id_curso = :id_curso LIMIT 1');
+                    $stmt = $pdo->prepare('SELECT id, nome, carga_horaria, ordem, observacao, ativo FROM disciplina WHERE id = :id AND id_curso = :id_curso LIMIT 1');
                     $stmt->bindValue(':id', $disciplinaId, \PDO::PARAM_INT);
                     $stmt->bindValue(':id_curso', $cursoId, \PDO::PARAM_INT);
                     $stmt->execute();
@@ -314,6 +315,7 @@ final class CursoController extends Controller
             'currentRoute' => '/admin/cursos/disciplinas',
             'course' => $course,
             'disciplina' => $disciplina,
+            'observacoes' => (new DisciplinaObsService())->listar(),
         ], 'admin');
     }
 
@@ -329,6 +331,7 @@ final class CursoController extends Controller
         $nome = trim((string) $this->input('nome', ''));
         $cargaHoraria = (int) $this->input('carga_horaria', 0);
         $ordem = (int) $this->input('ordem', 0);
+        $observacao = (int) $this->input('observacao', 0);
         $ativo = (string) $this->input('ativo', '1');
 
         if ($cursoId <= 0 || $nome === '') {
@@ -354,21 +357,23 @@ final class CursoController extends Controller
                 }
 
                 if ($disciplinaId > 0) {
-                    $stmt = $pdo->prepare('UPDATE disciplina SET nome = :nome, carga_horaria = :carga_horaria, ordem = :ordem, ativo = :ativo WHERE id = :id AND id_curso = :id_curso');
+                    $stmt = $pdo->prepare('UPDATE disciplina SET nome = :nome, carga_horaria = :carga_horaria, ordem = :ordem, observacao = :observacao, ativo = :ativo WHERE id = :id AND id_curso = :id_curso');
                     $stmt->bindValue(':nome', $nome, \PDO::PARAM_STR);
                     $stmt->bindValue(':carga_horaria', $cargaHoraria, \PDO::PARAM_INT);
                     $stmt->bindValue(':ordem', $ordem, \PDO::PARAM_INT);
+                    $stmt->bindValue(':observacao', $observacao > 0 ? $observacao : null, $observacao > 0 ? \PDO::PARAM_INT : \PDO::PARAM_NULL);
                     $stmt->bindValue(':ativo', $ativo, \PDO::PARAM_STR);
                     $stmt->bindValue(':id', $disciplinaId, \PDO::PARAM_INT);
                     $stmt->bindValue(':id_curso', $cursoId, \PDO::PARAM_INT);
                     $stmt->execute();
                     $this->logService->log('atualizar', 'disciplina', $disciplinaId, "Disciplina atualizada: $nome");
                 } else {
-                    $stmt = $pdo->prepare('INSERT INTO disciplina (id_curso, nome, carga_horaria, ordem, ativo) VALUES (:id_curso, :nome, :carga_horaria, :ordem, :ativo)');
+                    $stmt = $pdo->prepare('INSERT INTO disciplina (id_curso, nome, carga_horaria, ordem, observacao, ativo) VALUES (:id_curso, :nome, :carga_horaria, :ordem, :observacao, :ativo)');
                     $stmt->bindValue(':id_curso', $cursoId, \PDO::PARAM_INT);
                     $stmt->bindValue(':nome', $nome, \PDO::PARAM_STR);
                     $stmt->bindValue(':carga_horaria', $cargaHoraria, \PDO::PARAM_INT);
                     $stmt->bindValue(':ordem', $ordem, \PDO::PARAM_INT);
+                    $stmt->bindValue(':observacao', $observacao > 0 ? $observacao : null, $observacao > 0 ? \PDO::PARAM_INT : \PDO::PARAM_NULL);
                     $stmt->bindValue(':ativo', $ativo, \PDO::PARAM_STR);
                     $stmt->execute();
                     $this->logService->log('criar', 'disciplina', (int) $pdo->lastInsertId(), "Disciplina criada: $nome");

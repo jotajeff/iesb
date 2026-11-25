@@ -21,8 +21,14 @@ final class VisitaService
         $visits = $this->filterByCountry($visits, $pais);
 
         foreach ($visits as &$visit) {
-            $ip = (string) ($visit['ip'] ?? '');
-            $visit['location'] = $this->ipLocation->resolve($ip);
+            if (!isset($visit['location'])) {
+                $visit['location'] = $this->ipLocation->resolveCachedOnly((string) ($visit['ip'] ?? '')) ?? [
+                    'country' => 'Não identificado',
+                    'city' => '-',
+                    'country_code' => '',
+                    'flag' => '🏳️',
+                ];
+            }
             $visit['user_agent'] = $this->uaParser->parse((string) ($visit['user_agent'] ?? ''));
 
             $rawDate = (string) ($visit['data_visita'] ?? '');
@@ -107,7 +113,12 @@ final class VisitaService
         $browsers = [];
 
         foreach ($visits as $visit) {
-            $location = $this->ipLocation->resolve((string) ($visit['ip'] ?? ''));
+            $location = $visit['location'] ?? $this->ipLocation->resolveCachedOnly((string) ($visit['ip'] ?? '')) ?? [
+                'country' => 'Não identificado',
+                'city' => '-',
+                'country_code' => '',
+                'flag' => '🏳️',
+            ];
             $ua = $this->uaParser->parse((string) ($visit['user_agent'] ?? ''));
 
             $country = trim((string) ($location['country'] ?? '-'));
@@ -279,7 +290,7 @@ final class VisitaService
         $year = $this->sanitizeYear($year);
 
         $rows = $this->repository->rowsInPeriod($month, $year);
-        $rows = $this->filterByCountry($rows, $pais);
+        $rows = $this->filterByCountry($rows, $pais, false);
 
         $referers = [];
         foreach ($rows as $row) {
@@ -322,7 +333,7 @@ final class VisitaService
         $year = $this->sanitizeYear($year);
 
         $rows = $this->repository->rowsInPeriod($month, $year);
-        $rows = $this->filterByCountry($rows, $pais);
+        $rows = $this->filterByCountry($rows, $pais, false);
 
         $utms = [];
         foreach ($rows as $row) {
@@ -362,21 +373,91 @@ final class VisitaService
         ];
     }
 
-    private function filterByCountry(array $rows, string $pais): array
+    private function filterByCountry(array $rows, string $pais, bool $withLocation = true): array
     {
+        if ($pais === 'todos' && !$withLocation) {
+            return $rows;
+        }
+
+        $rows = $this->attachLocations($rows);
+
         if ($pais === 'todos') {
             return $rows;
         }
 
         $result = [];
         foreach ($rows as $row) {
-            $location = $this->ipLocation->resolve((string) ($row['ip'] ?? ''));
+            $location = $row['location'] ?? [];
             if (strtoupper((string) ($location['country_code'] ?? '')) === 'BR') {
                 $result[] = $row;
             }
         }
 
         return $result;
+    }
+
+    /**
+     * Preenche a localizacao de cada linha reutilizando o que ja esta gravado
+     * no banco e resolvendo apenas os IPs ausentes (uma vez por IP na requisicao).
+     * Os resultados sao persistidos para que as proximas consultas nao dependam
+     * de chamadas HTTP.
+     */
+    private function attachLocations(array $rows): array
+    {
+        foreach ($rows as &$row) {
+            $stored = $this->storedLocation($row);
+            if ($stored !== null) {
+                $row['location'] = $stored;
+                continue;
+            }
+
+            $ip = trim((string) ($row['ip'] ?? ''));
+
+            /*
+             * Relatorios nunca disparam chamadas HTTP: usam apenas o que ja
+             * esta no banco ou no cache local. Registros antigos sao
+             * enriquecidos em lote pelo script de backfill e os novos pelo
+             * VisitTrackerService.
+             */
+            $cached = $this->ipLocation->resolveCachedOnly($ip);
+            if ($cached !== null) {
+                $row['location'] = $cached;
+                $country = trim((string) ($cached['country'] ?? ''));
+                $countryCode = trim((string) ($cached['country_code'] ?? ''));
+
+                if ($ip !== '' && $country !== '' && !($country === 'Não identificado' && $countryCode === '')) {
+                    $this->repository->updateGeoForIp($ip, $countryCode, $country, (string) ($cached['city'] ?? ''));
+                }
+                continue;
+            }
+
+            $row['location'] = [
+                'country' => 'Não identificado',
+                'city' => '-',
+                'country_code' => '',
+                'flag' => '🏳️',
+            ];
+        }
+        unset($row);
+
+        return $rows;
+    }
+
+    private function storedLocation(array $row): ?array
+    {
+        $country = trim((string) ($row['country'] ?? ''));
+        $countryCode = strtoupper(trim((string) ($row['country_code'] ?? '')));
+
+        if ($country === '' && $countryCode === '') {
+            return null;
+        }
+
+        return [
+            'country' => $country !== '' ? $country : '-',
+            'city' => trim((string) ($row['city'] ?? '')) !== '' ? trim((string) ($row['city'])) : '-',
+            'country_code' => $countryCode,
+            'flag' => $this->ipLocation->flag($countryCode),
+        ];
     }
 
     private function extractDomain(string $url): string

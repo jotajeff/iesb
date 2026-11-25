@@ -58,6 +58,11 @@ final class CarouselService
         return $this->repository->saveItem($data);
     }
 
+    public function carouselLastError(): ?string
+    {
+        return $this->repository->lastError();
+    }
+
     public function deleteCarouselItem(int $id): void
     {
         $this->repository->deleteItem($id);

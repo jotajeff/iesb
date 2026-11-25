@@ -3,9 +3,9 @@
 -- https://www.phpmyadmin.net/
 --
 -- Host: localhost:3306
--- Tempo de geração: 03/11/2026 às 16:16
+-- Tempo de geração: 24/11/2026 às 20:33
 -- Versão do servidor: 5.7.44-48
--- Versão do PHP: 8.4.27
+-- Versão do PHP: 8.4.28
 
 SET SQL_MODE = "NO_AUTO_VALUE_ON_ZERO";
 START TRANSACTION;
@@ -368,9 +368,22 @@ CREATE TABLE `disciplina` (
   `nome` varchar(150) COLLATE utf8_unicode_ci NOT NULL,
   `carga_horaria` smallint(6) NOT NULL,
   `ordem` int(11) NOT NULL,
+  `observacao` int(11) DEFAULT NULL,
   `ativo` tinyint(1) NOT NULL DEFAULT '1',
   `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `updated_at` datetime DEFAULT NULL ON UPDATE CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8 COLLATE=utf8_unicode_ci;
+
+-- --------------------------------------------------------
+
+--
+-- Estrutura para tabela `disciplina_obs`
+--
+
+CREATE TABLE `disciplina_obs` (
+  `id` int(11) NOT NULL,
+  `observacao` varchar(50) COLLATE utf8_unicode_ci NOT NULL,
+  `icone` varchar(50) COLLATE utf8_unicode_ci NOT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8 COLLATE=utf8_unicode_ci;
 
 -- --------------------------------------------------------
@@ -628,6 +641,26 @@ CREATE TABLE `integracao_google` (
   `provedor` enum('google_drive') NOT NULL DEFAULT 'google_drive',
   `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `updated_at` datetime DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- --------------------------------------------------------
+
+--
+-- Estrutura para tabela `leads`
+--
+
+CREATE TABLE `leads` (
+  `id` int(11) NOT NULL,
+  `nome` varchar(50) DEFAULT NULL,
+  `telefone` varchar(20) DEFAULT NULL,
+  `email` varchar(50) DEFAULT NULL,
+  `curso` varchar(100) DEFAULT NULL,
+  `interesse` varchar(100) DEFAULT NULL,
+  `mensagem` varchar(256) DEFAULT NULL,
+  `ativo` tinyint(1) DEFAULT '1',
+  `situacao` tinyint(1) DEFAULT '1',
+  `ip` varchar(20) NOT NULL,
+  `created_at` datetime DEFAULT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- --------------------------------------------------------
@@ -1257,6 +1290,9 @@ CREATE TABLE `visitas_paginas` (
   `endereco_pagina` varchar(500) COLLATE utf8mb4_unicode_ci NOT NULL,
   `data_visita` date NOT NULL,
   `hora_visita` time NOT NULL,
+  `country_code` varchar(2) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `country` varchar(100) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `city` varchar(100) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `created_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `updated_at` datetime DEFAULT NULL ON UPDATE CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -1410,6 +1446,12 @@ ALTER TABLE `disciplina`
   ADD KEY `idx_id_curso` (`id_curso`);
 
 --
+-- Índices de tabela `disciplina_obs`
+--
+ALTER TABLE `disciplina_obs`
+  ADD PRIMARY KEY (`id`);
+
+--
 -- Índices de tabela `documento`
 --
 ALTER TABLE `documento`
@@ -1510,6 +1552,12 @@ ALTER TABLE `instituicao`
 -- Índices de tabela `integracao_google`
 --
 ALTER TABLE `integracao_google`
+  ADD PRIMARY KEY (`id`);
+
+--
+-- Índices de tabela `leads`
+--
+ALTER TABLE `leads`
   ADD PRIMARY KEY (`id`);
 
 --
@@ -1895,6 +1943,12 @@ ALTER TABLE `disciplina`
   MODIFY `id` int(11) NOT NULL AUTO_INCREMENT;
 
 --
+-- AUTO_INCREMENT de tabela `disciplina_obs`
+--
+ALTER TABLE `disciplina_obs`
+  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT;
+
+--
 -- AUTO_INCREMENT de tabela `documento`
 --
 ALTER TABLE `documento`
@@ -1977,6 +2031,12 @@ ALTER TABLE `instituicao`
 --
 ALTER TABLE `integracao_google`
   MODIFY `id` int(10) UNSIGNED NOT NULL AUTO_INCREMENT;
+
+--
+-- AUTO_INCREMENT de tabela `leads`
+--
+ALTER TABLE `leads`
+  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT;
 
 --
 -- AUTO_INCREMENT de tabela `link`

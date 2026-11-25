@@ -15,9 +15,7 @@ $id = $isEditing ? (int) ($item['id'] ?? 0) : 0;
     <?php endif; ?>
 
     <form method="post" action="/admin/config/carousel/salvar" enctype="multipart/form-data">
-      <?php if ($isEditing): ?>
-        <input type="hidden" name="id" value="<?= $id ?>">
-      <?php endif; ?>
+      <input type="hidden" name="id" value="<?= $id ?>">
 
       <div class="row g-3">
         <div class="col-md-6">
@@ -63,7 +61,8 @@ $id = $isEditing ? (int) ($item['id'] ?? 0) : 0;
               <small class="d-block text-muted">Imagem atual. Faça upload para substituir.</small>
             </div>
           <?php endif; ?>
-          <input type="file" name="imagem" class="form-control" accept="image/*" <?= $isEditing ? '' : 'required' ?>>
+          <input type="file" name="imagem" class="form-control" accept=".jpg,.jpeg,.png,.gif,.webp" <?= $isEditing ? '' : 'required' ?>>
+          <div class="form-text">Formatos aceitos: JPG, PNG, GIF ou WEBP. Limite do servidor: <?= htmlspecialchars((string) ini_get('upload_max_filesize'), ENT_QUOTES, 'UTF-8') ?>.</div>
         </div>
 
         <div class="col-12 d-flex justify-content-end gap-2 mt-3">

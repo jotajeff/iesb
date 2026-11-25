@@ -6,13 +6,20 @@ namespace App\Services;
 
 final class UserAgentParserService
 {
+    /** @var array<string, array> */
+    private array $memo = [];
+
     public function parse(string $ua): array
     {
+        if (isset($this->memo[$ua])) {
+            return $this->memo[$ua];
+        }
+
         $device = $this->detectDevice($ua);
         $os = $this->detectOs($ua);
         $browser = $this->detectBrowser($ua);
 
-        return [
+        return $this->memo[$ua] = [
             'device' => $device,
             'os' => $os,
             'browser' => $browser,

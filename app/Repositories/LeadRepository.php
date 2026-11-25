@@ -9,7 +9,7 @@ use PDO;
 
 final class LeadRepository
 {
-    public function salvar(string $nome, string $telefone, string $interesse, string $ip): int
+    public function salvar(string $nome, string $telefone, string $email, string $interesse, string $ip): int
     {
         $this->ensureSchema();
 
@@ -20,11 +20,12 @@ final class LeadRepository
 
         try {
             $stmt = $pdo->prepare(
-                'INSERT INTO leads (nome, telefone, interesse, ativo, situacao, ip, created_at)
-                 VALUES (:nome, :telefone, :interesse, 1, 1, :ip, NOW())'
+                'INSERT INTO leads (nome, telefone, email, interesse, ativo, situacao, ip, created_at)
+                 VALUES (:nome, :telefone, :email, :interesse, 1, 1, :ip, NOW())'
             );
             $stmt->bindValue(':nome', $nome, PDO::PARAM_STR);
             $stmt->bindValue(':telefone', $telefone, PDO::PARAM_STR);
+            $stmt->bindValue(':email', $email, PDO::PARAM_STR);
             $stmt->bindValue(':interesse', $interesse, PDO::PARAM_STR);
             $stmt->bindValue(':ip', substr($ip, 0, 20), PDO::PARAM_STR);
             $stmt->execute();
@@ -49,7 +50,7 @@ final class LeadRepository
 
         try {
             $stmt = $pdo->prepare(
-                'SELECT id, nome, telefone, interesse, curso, mensagem, situacao, ativo, ip, created_at
+                'SELECT id, nome, telefone, email, interesse, curso, mensagem, situacao, ativo, ip, created_at
                  FROM leads
                  WHERE ativo = :ativo
                  ORDER BY created_at DESC, id DESC'
@@ -75,7 +76,7 @@ final class LeadRepository
 
         try {
             $stmt = $pdo->prepare(
-                'SELECT id, nome, telefone, interesse, curso, mensagem, situacao, ativo, ip, created_at
+                'SELECT id, nome, telefone, email, interesse, curso, mensagem, situacao, ativo, ip, created_at
                  FROM leads
                  WHERE id = :id
                  LIMIT 1'
@@ -126,6 +127,7 @@ final class LeadRepository
                 . ' `id` INT NOT NULL AUTO_INCREMENT,'
                 . ' `nome` VARCHAR(50) DEFAULT NULL,'
                 . ' `telefone` VARCHAR(20) DEFAULT NULL,'
+                . ' `email` VARCHAR(50) DEFAULT NULL,'
                 . ' `curso` VARCHAR(100) DEFAULT NULL,'
                 . ' `interesse` VARCHAR(100) DEFAULT NULL,'
                 . ' `mensagem` VARCHAR(256) DEFAULT NULL,'
@@ -136,6 +138,11 @@ final class LeadRepository
                 . ' PRIMARY KEY (`id`)'
                 . ') ENGINE=InnoDB DEFAULT CHARSET=utf8mb4'
             );
+
+            $colunaEmail = $pdo->query("SHOW COLUMNS FROM `leads` LIKE 'email'")->fetch();
+            if (!is_array($colunaEmail)) {
+                $pdo->exec('ALTER TABLE `leads` ADD COLUMN `email` VARCHAR(50) DEFAULT NULL AFTER `telefone`');
+            }
         } catch (\Throwable $e) {
             error_log('[LEADS] Erro ao criar tabela leads: ' . $e->getMessage());
         }

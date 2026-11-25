@@ -60,7 +60,7 @@
                   <?php endif; ?>
                 </td>
                 <td>
-                  <a class="btn btn-outline-secondary btn-sm" href="/admin/config/carousel/editar?id=<?= $itemId ?>">
+                  <a class="btn btn-outline-secondary btn-sm" href="/admin/config/carousel/editar/<?= $itemId ?>">
                     <i class="bi bi-pencil-square"></i>
                   </a>
                   <button type="button" class="btn btn-outline-danger btn-sm" onclick="deletarItem(<?= $itemId ?>)">
