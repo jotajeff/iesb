@@ -46,7 +46,7 @@
             </a>
           </li>
           <li class="nav-item dropdown">
-            <a class="nav-link dropdown-toggle <?= in_array(($currentRoute ?? ''), ['/aluno/perfil', '/aluno/endereco', '/aluno/documentos', '/aluno/secretaria', '/aluno/protocolos', '/aluno/chamadas'], true) ? 'active' : '' ?>" href="#" id="secretariaDropdown" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+            <a class="nav-link dropdown-toggle <?= in_array(($currentRoute ?? ''), ['/aluno/perfil', '/aluno/endereco', '/aluno/documentos', '/aluno/secretaria', '/aluno/protocolos', '/aluno/chamadas', '/aluno/avaliacoes'], true) ? 'active' : '' ?>" href="#" id="secretariaDropdown" role="button" data-bs-toggle="dropdown" aria-expanded="false">
               <i class="bi bi-person-badge me-1"></i>Secretaria
             </a>
             <ul class="dropdown-menu" aria-labelledby="secretariaDropdown">
@@ -84,6 +84,11 @@
               <li>
                 <a class="dropdown-item <?= ($currentRoute ?? '') === '/aluno/chamadas' ? 'active' : '' ?>" href="/aluno/chamadas">
                   <i class="bi bi-clipboard-check me-1"></i>Chamadas
+                </a>
+              </li>
+              <li>
+                <a class="dropdown-item <?= ($currentRoute ?? '') === '/aluno/avaliacoes' ? 'active' : '' ?>" href="/aluno/avaliacoes">
+                  <i class="bi bi-clipboard-data me-1"></i>Avaliações
                 </a>
               </li>
               <li>

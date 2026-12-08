@@ -373,6 +373,9 @@ $historicoVencimentos = is_array($historicoVencimentos ?? null) ? $historicoVenc
               ?>
               <?php if ($totalParcelas > 0): ?>
                 <div class="d-flex flex-wrap gap-2 p-3 pb-0">
+                  <a class="btn btn-outline-danger btn-sm ms-auto" href="/admin/alunos/financeiro/manutencao?id=<?= (int) ($alunoData['id'] ?? 0) ?>">
+                    <i class="bi bi-tools me-1"></i>Manutenção
+                  </a>
                   <span class="badge bg-light text-dark border"><?= $totalParcelas ?> parcela(s)</span>
                   <span class="badge bg-success"><?= $qtdPagas ?> paga(s)</span>
                   <span class="badge bg-warning text-dark"><?= $totalParcelas - $qtdPagas ?> pendente(s)</span>

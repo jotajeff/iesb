@@ -9,6 +9,7 @@ use App\Core\Database;
 use App\Repositories\LinkRepository;
 use App\Repositories\StorageDriveRepository;
 use App\Services\AlunoService;
+use App\Services\AvaliacaoService;
 use App\Services\CursoService;
 use App\Services\LogService;
 use App\Services\TurmaService;
@@ -37,6 +38,7 @@ final class StudentController extends Controller
     private CursoParcelaService $parcelaService;
     private AcordoPagamentoService $acordoService;
     private MatriculaService $matriculaService;
+    private AvaliacaoService $avaliacaoService;
 
     public function __construct()
     {
@@ -51,6 +53,7 @@ final class StudentController extends Controller
         $this->parcelaService = new CursoParcelaService();
         $this->acordoService = new AcordoPagamentoService();
         $this->matriculaService = new MatriculaService();
+        $this->avaliacaoService = new AvaliacaoService();
     }
 
     public function dashboard(): void
@@ -341,6 +344,24 @@ $stmt = $pdo->prepare(
             'currentRoute' => '/aluno/chamadas',
             'chamadaAberta' => $chamadaAberta,
             'historico' => $historico,
+            'alunoNome' => (string) ($user['name'] ?? ''),
+        ], 'aluno');
+    }
+
+    public function avaliacoes(): void
+    {
+        if (!$this->auth->checkRole('aluno')) {
+            Session::setFlash('flash', 'Faça login como aluno.');
+            $this->redirect('/aluno/login');
+        }
+
+        $user = Session::get('user');
+        $studentId = (int) ($user['id'] ?? 0);
+
+        $this->render('pages/aluno/avaliacao', [
+            'title' => 'Avaliações',
+            'currentRoute' => '/aluno/avaliacoes',
+            'avaliacoes' => $this->avaliacaoService->listarDoAluno($studentId),
             'alunoNome' => (string) ($user['name'] ?? ''),
         ], 'aluno');
     }

@@ -9,6 +9,7 @@ PHP 8.0+, MySQL, Bootstrap 5, vanilla JS, PHPMailer, google/apiclient. Framework
 ```bash
 php -S localhost:8000 -t public   # servidor de dev
 composer install                   # instalar dependências (PHPMailer, google/apiclient)
+php scripts/backfill_visita_geo.php # preencher geo das visitas antigas (executar uma vez)
 ```
 
 Não há testes, linting, typecheck ou CI.
@@ -29,12 +30,14 @@ Não há testes, linting, typecheck ou CI.
 | `app/Services/Storage/` | Módulo Storage (Google Drive): fachada `StorageService`, provider, OAuth |
 | `app/Repositories/` | Acesso a dados (PDO MySQL) |
 | `app/Views/` | Templates PHP, layouts em `layouts/` |
-| `storage/` | Schema SQL, migrações, JSON legados, logs |
+| `storage/` | Schema SQL, migrações, JSON legados, logs, cache de geo (`storage/cache/`) |
+| `scripts/` | Scripts CLI pontuais (ex.: backfill de geolocalização das visitas) |
 | `vendor/` | PHPMailer + google/apiclient (deps Composer) |
 
 ## Convenções
 
 - **Rotas**: em `config/routes.php`. Params `{slug}`, `{id}` injetados em `$_GET`.
+- **Permissão em rotas genéricas**: `Router` trata `POST /.../salvar` (ou `/save`) com `id` > 0 no POST como ação `editar`, não `inserir`. Formulários de edição devem sempre enviar o `id` oculto.
 - **Layouts**: `base` (público), `admin` (staff), `aluno` (portal aluno). 3º arg de `View::render()`.
 - **Auth**: `$_SESSION['user']` com `id`, `name`, `email`, `role`. Staff via `storage/users.json` (bcrypt). Alunos via MySQL.
 - **Roles**: `admin`, `professor`, `coordenador`, `operador`, `secretaria`, `aluno`. `isStaff()` = admin || professor || coordenador || secretaria || operador.
@@ -82,6 +85,12 @@ Não há testes, linting, typecheck ou CI.
 | `imagem` | Fotos: tabela_fk='usuarios', id_fk=id_professor, path='assets/img/professor/...' |
 | `modulo` | Módulos do painel: nome, rota, icone, menu_grupo, menu_icone, menu_grupo_ordem, menu_ordem, ativo |
 | `logs_auditoria` | Auditoria: usuario_id, perfil, acao, entidade, entidade_id, ip, sucesso, created_at. Base dos recursos de aula/ranking |
+| `disciplina_obs` | Observações/ícones de disciplina (id, observacao, icone); `disciplina.observacao` guarda o `id` |
+| `visitas_paginas` | Visitas (pagina_id, ip, user_agent, referer, utm_*, data_visita, hora_visita, country_code/country/city) |
+| `leads` | Captura de leads da home (nome, telefone, email, interesse, situacao, ip) |
+| `avaliacao` | Avaliações por curso/disciplina (id_curso, id_disciplina, created_at) |
+| `avaliacao_notas` | Notas por avaliação/aluno (nota_1, nota_2 `DECIMAL(4,1)` 0–10); self-healing em `AvaliacaoRepository::ensureNotasSchema()` |
+| `turma_troca` | Histórico de trocas de turma (id_origem, id_destino, id_aluno, motivo, created_at) |
 
 ## Frontend
 
@@ -98,6 +107,7 @@ Não há testes, linting, typecheck ou CI.
 - **Grupos usuais**: Cadastros, Secretaria, Acadêmico, Asaas, Acesso, Conteúdo, Setup, Sistema.
 - **Secretaria**: Tarefas, Notificações, Protocolos, Documentos, Chamadas, Relatório de Presenças, Material, Email Matrículas.
 - **Conteúdo**: Sessões, Carrossel, Banner-Aluno, Notícias.
+- **Setup**: inclui `/admin/config/disciplina-obs` (Observações de Disciplinas).
 - **Acesso**: inclui `/admin/logs/recursos` (Recursos de aula), autoinserido por `PermissaoRepository::ensureModuloRecursosAula()`.
 - Acesso ao `admin/db` (ferramenta DB) em `public/admin/db/` (fora do roteador MVC).
 - Botão Asaas: visível para usuários com `tipo='admin'` em `usuarios`.
@@ -190,13 +200,15 @@ Não há testes, linting, typecheck ou CI.
 - Filtro de origem Brasil/Todos (`?pais=br|todos`) via partial `_filtro_pais.php`; período por `month`/`year`.
 - `UserAgentParserService` classifica `device` (Mobile/Tablet/Desktop), `os` e `browser`; `App\Support\UiIconHelper` mapeia cada valor para ícone Bootstrap.
 - `/admin/visitas/analytics` mostra países, cidades, dispositivos, sistemas e navegadores. A seção final **Perfil** (`analytics.php`) exibe 3 cards — Dispositivo, Sistema e Navegador — com o item mais acessado do período, ícone central estilizado (gradiente + círculo translúcido), contagem, percentual e barra de progresso.
-- **Geolocalização**: `visitas_paginas.country_code/country/city` (self-healing em `VisitaRepository::ensureSchema()`). `VisitTrackerService` preenche após a resposta (shutdown) e `VisitaService` só resolve IPs sem geo, usando o endpoint em lote e persistindo o resultado — relatórios não devem chamar a API por linha. Backfill dos registros antigos: `php scripts/backfill_visita_geo.php`.
+- **Geolocalização**: `visitas_paginas.country_code/country/city` (self-healing em `VisitaRepository::ensureSchema()`). `VisitTrackerService` preenche após a resposta (shutdown); `VisitaService` consome apenas a geo gravada ou o cache local (`resolveCachedOnly()`), sem chamadas HTTP durante a renderização. Backfill dos registros antigos: `php scripts/backfill_visita_geo.php`.
+- **Performance**: filtros de período usam range de datas (`>= início AND < próximo mês`), não `LIKE`; `IpLocationService` e `UserAgentParserService` memoizam por IP/UA na requisição. Relatórios **nunca** fazem HTTP: usam geo gravada ou cache local; IPs não cacheados aparecem como “Não identificado” até o backfill. `resolveMany()` (lote de 100) é usado apenas no script de backfill.
 
 ## Portal Aluno
 
-- **Layout**: `aluno_topo.php` (menu com Secretaria: Perfil, Endereço, **Documentos** → subitens *Aluno* `/aluno/documentos` e *Secretaria* `/aluno/secretaria`, Protocolos, divider, Chamadas, Calendário), `aluno_footer.php` (fixo ao fundo via `</main>` correto no `aluno.php`).
+- **Layout**: `aluno_topo.php` (menu com Secretaria: Perfil, Endereço, **Documentos** → subitens *Aluno* `/aluno/documentos` e *Secretaria* `/aluno/secretaria`, Protocolos, divider, Chamadas, Avaliações, Calendário), `aluno_footer.php` (fixo ao fundo via `</main>` correto no `aluno.php`).
 - **Dashboard**: documentos pendentes, aviso endereço, aviso parcela, chamada aberta, banners, cards (cursos matriculados, notificações), grid "Amplie Seus Conhecimentos", notícias, rodapé com horário do servidor.
 - **Chamadas**: página dedicada (`/aluno/chamadas`) com chamada aberta + histórico completo (presença e ausentes futuras = "Agendada").
+- **Avaliações**: página `/aluno/avaliacoes` (`StudentController::avaliacoes`, view `pages/aluno/avaliacao.php`) agrupa notas por curso; mostra Nota 1/Nota 2 ("Aguardando" quando vazias), média ("Em andamento" até a nota 2) e badge verde para média ≥ 6 e vermelho abaixo disso.
 - **Calendário**: grade mensal por ano (apenas meses com aulas), dias de aula em badge preto, indicadores de presença/ausência (cores do sistema) — aulas futuras sem indicador.
 - **Vídeo**: `/aluno/video?id=` registra acesso em `logs_auditoria` (`acao='visualizar'`, `entidade='video'`). Botão **Marcar vídeo como visto** → `POST /aluno/video/confirmar`: idempotente, insere em `visualizacao` (`ativo=1`, IP) e log `confirmar`.
 - **Professor**: foto via tabela `imagem` (`tabela_fk='usuarios'`), titulação exibida, cards com nome + titulação.
@@ -209,6 +221,7 @@ Não há testes, linting, typecheck ou CI.
 ## Módulo Permissões
 
 - `PermissaoController`, `PermissaoRepository`, `PermissaoService` → rotas `/admin/permissoes/*`.
+- A tela de permissões lista os módulos em ordem alfabética por `nome`.
 
 ## Usuários, Funções e Dashboard
 
@@ -228,6 +241,47 @@ Não há testes, linting, typecheck ou CI.
 - `CursoRepository::findById` e `findBySlug` selecionam `c.bolsa`.
 - Página pública `pages/curso.php`: se `bolsa=1`, imagem `assets/img/bolsa.png` logo abaixo de "Quero mais informações", link WhatsApp `wa.me/5551992975503?text=...Bolsas de Estudos`, hover `scale(1.2)` (com `overflow-hidden` no link).
 - Rodapé `layouts/footer.php` 3ª coluna: imagem `atendente-comunidade-vip.png` logo abaixo do texto do Grupo VIP, link `wa.me/5551992975503`, efeitos pulse+`scale(1.02)` (CSS `.grupo-vip-*` dentro do footer, vale em todas as páginas).
+
+## Observações de Disciplinas
+
+- `/admin/config/disciplina-obs` (Setup) → CRUD de observações/ícones; `DisciplinaObsController`, `DisciplinaObsService`, `DisciplinaObsRepository`.
+- `disciplina_obs` (id, observacao ≤50 chars, icone Bootstrap) é a fonte das opções; `disciplina.observacao` é `int` com o `id` (NULL quando “Nenhuma”).
+- `/admin/cursos/disciplinas` carrega as opções via `DisciplinaObsService::listar()` e grava o `id` no insert/update; `NULL` representa “Nenhuma”.
+
+## Módulo Carrossel (admin)
+
+- Rotas `/admin/config/carousel` e `/admin/config/carousel/editar/{id}` (rota legada `?id=` também aceita na `editCarousel`); `ConfigController` + `CarouselService`/`CarouselRepository`.
+- Edição usa `POST /admin/config/carousel/salvar` com `id` oculto; o `Router` mapeia para permissão `editar` quando `id > 0`.
+- Upload para `public/assets/img/carousel/` (JPG/PNG/GIF/WEBP); mensagens amigáveis de erro via `CarouselService::carouselLastError()`.
+- `CarouselRepository::ensureDefaultCarousel()` cria o registro-pai `carousel` quando falta em instalações antigas, evitando falha silenciosa no insert de itens.
+
+## Leads e Home pública
+
+- Modal de captação na home exige nome, WhatsApp com DDD e **e-mail válido**; `HomeController::salvarLead()` valida e `LeadRepository::salvar()` grava em `leads` (coluna `email` criada via self-healing).
+- A home exibe botões dos níveis ativos (`niveisMenu`) acima do call-to-action quando há níveis cadastrados.
+
+## Módulo Avaliações (admin + aluno)
+
+- `Admin\AvaliacaoController` + `AvaliacaoService`/`AvaliacaoRepository`; rotas `/admin/avaliacoes` (index), `/novo`, `/disciplinas` (AJAX), `/{id}/lancar`, `/{id}/notas`, `POST /salvar` e `POST /salvar-notas`.
+- Acesso por permissão explícita em `/admin/avaliacoes` (`consultar` para listar/lançar/ver, `inserir` para criar e lançar notas); `guard()` redireciona para `/admin/login`.
+- Uma avaliação é criada por curso+disciplina (`AvaliacaoService::salvar()` valida que a disciplina pertence ao curso e é ativa); não há edição/exclusão de avaliações, apenas de notas.
+- Lançamento: `POST /salvar-notas` com `id_avaliacao`, `id_aluno`, `nota_1` (obrigatória) e `nota_2` (opcional), 0–10 com decimais (vírgula ou ponto); valida que o aluno pertence ao curso via matrícula ativa. `salvarNota()` faz upsert por `(id_avaliacao, id_aluno)` e **preserva a nota 2** quando só a nota 1 é reenviada.
+- `avaliacao_notas.nota_1`/`nota_2` são `DECIMAL(4,1)`; `ensureNotasSchema()` converte colunas inteiras antigas e permite `nota_2` nula.
+- Consulta do aluno: `AvaliacaoRepository::listarDoAluno()` traz apenas avaliações de cursos com matrícula ativa, com `LEFT JOIN` nas notas do aluno.
+
+## Troca de Turmas (admin)
+
+- `Admin\TrocaController` (staff via `isStaff()`); rotas `GET /admin/troca` e `POST /admin/troca/trocar`.
+- Transferência transacional em `TurmaRepository::transferirMatricula()`: bloqueia a matrícula (`FOR UPDATE`), exige turma destino ativa e diferente da origem, impede matrícula ativa duplicada, atualiza `id_turma` **e** `id_curso` e grava o histórico em `turma_troca` com motivo (≤100 chars). `TurmaService` expõe o método.
+- Histórico em `/admin/alunos/troca-historico` (`TurmaRepository::listTrocaHistorico()`); log de auditoria via `LogService` (`atualizar`/`matricula`).
+- `TurmaRepository::matriculaJaExiste()` e `findMatriculaById()` consideram `ativo=1`; a troca de turma genérica também sincroniza `id_curso` com a turma via `JOIN`.
+
+## Manutenção Financeira de Parcelas (admin)
+
+- Em `/admin/alunos/show` (aba financeira), botão **Manutenção** → `GET /admin/alunos/financeiro/manutencao?id=`; view `pages/admin/alunos/financeiro_manutencao.php`.
+- **Criar bloco**: `POST /admin/alunos/financeiro/manutencao/criar` cria N parcelas em `curso_parcela` (números `[inicial, inicial+qtd-1]`, valor e vencimentos periódicos) com base numa parcela de referência (matrícula/curso/asaas_customer). Valida limites (1–120), conflitos com números ativos da mesma matrícula/curso e `total_parcelas`; cria cliente/cobrança no Asaas e grava `asaas_payment`/`invoice_url`/`bank_slip_url`; ao final atualiza `total_parcelas` de todas as parcelas da matrícula (`atualizarTotalParcelasDaMatricula()`).
+- **Cancelar bloco**: `POST /admin/alunos/financeiro/manutencao/excluir` com `ids_parcela[]`; parcelas `RECEBIDO`/`CONFIRMADO` são preservadas. Cancela a cobrança no Asaas e aplica soft delete local (`CursoParcelaRepository::inativarParcelaAdministrativa()`: `status='CANCELADO'`, `ativo=0`, limpa links de pagamento). Nunca usa `DELETE`.
+- Toda criação/cancelamento é registrada em `logs_auditoria` via `LogService` (`curso_parcela`).
 
 ## Peculiaridades
 

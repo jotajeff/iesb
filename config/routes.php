@@ -8,6 +8,7 @@ use App\Controllers\Admin\CursoController;
 use App\Controllers\Admin\DashboardController;
 use App\Controllers\Admin\TarefaController;
 use App\Controllers\Admin\TurmaController;
+use App\Controllers\Admin\TrocaController;
 use App\Controllers\Admin\ProfessorController;
 use App\Controllers\Admin\UsuarioController;
 use App\Controllers\Admin\VisitaController;
@@ -29,6 +30,7 @@ use App\Controllers\Admin\DisciplinaObsController;
 use App\Controllers\Admin\LeadController;
 use App\Controllers\Admin\ProtocoloController as AdminProtocoloController;
 use App\Controllers\Admin\RecursoAulaController;
+use App\Controllers\Admin\AvaliacaoController;
 use App\Controllers\AuthController;
 use App\Controllers\HomeController;
 use App\Controllers\PageController;
@@ -182,6 +184,8 @@ return static function (Router $router): void {
     $router->get('/admin/alunos/lote', [AlunoController::class, 'lote']);
     $router->post('/admin/alunos/lote/importar', [AlunoController::class, 'importarLote']);
     $router->get('/admin/alunos/show', [AlunoController::class, 'show']);
+    $router->get('/admin/alunos/financeiro/manutencao', [AlunoController::class, 'financeiroManutencao']);
+    $router->post('/admin/alunos/financeiro/manutencao/criar', [AlunoController::class, 'criarParcelasFinanceiro']);
     $router->get('/admin/alunos/matricula', [AlunoController::class, 'matricula']);
     $router->post('/admin/alunos/matricular', [AlunoController::class, 'matricular']);
     $router->get('/admin/alunos/troca-historico', [AlunoController::class, 'trocaHistorico']);
@@ -191,6 +195,7 @@ return static function (Router $router): void {
     $router->post('/admin/alunos/matricula/cancelar', [AlunoController::class, 'cancelarMatricula']);
     $router->post('/admin/alunos/parcela/pagar', [AlunoController::class, 'lancarParcelaPaga']);
     $router->post('/admin/alunos/parcela/reagendar', [AlunoController::class, 'reagendarParcela']);
+    $router->post('/admin/alunos/financeiro/manutencao/excluir', [AlunoController::class, 'excluirParcelasFinanceiro']);
     $router->post('/admin/alunos/financeiro/migrar-recorrencia', [AlunoController::class, 'migrarFinanceiroParaRecorrencia']);
     $router->post('/admin/alunos/financeiro/reenviar-link', [AlunoController::class, 'reenviarLinkFinanceiro']);
     $router->post('/admin/alunos/compartilhar-documento', [AlunoController::class, 'compartilharDocumento']);
@@ -223,6 +228,9 @@ return static function (Router $router): void {
     $router->post('/admin/turmas/disciplinas/desativar', [TurmaController::class, 'desativarDisciplinaTurma']);
     $router->post('/admin/turmas/modulos/professor', [TurmaController::class, 'vincularProfessorModulo']);
     $router->post('/admin/turmas/disciplinas-matricula/salvar', [TurmaController::class, 'salvarDisciplinasMatricula']);
+
+    $router->get('/admin/troca', [TrocaController::class, 'index']);
+    $router->post('/admin/troca/trocar', [TrocaController::class, 'salvar']);
 
     $router->get('/admin/modalidade', [ConfigController::class, 'modalidade']);
     $router->get('/admin/modalidade/edit', [ConfigController::class, 'editModalidade']);
@@ -332,6 +340,14 @@ return static function (Router $router): void {
     $router->post('/admin/chamadas/gerar', [ChamadaController::class, 'gerar']);
     $router->post('/admin/chamadas/alterar-status', [ChamadaController::class, 'alterarStatus']);
 
+    $router->get('/admin/avaliacoes', [AvaliacaoController::class, 'index']);
+    $router->get('/admin/avaliacoes/novo', [AvaliacaoController::class, 'novo']);
+    $router->get('/admin/avaliacoes/disciplinas', [AvaliacaoController::class, 'ajaxDisciplinas']);
+    $router->get('/admin/avaliacoes/{id}/lancar', [AvaliacaoController::class, 'lancar']);
+    $router->get('/admin/avaliacoes/{id}/notas', [AvaliacaoController::class, 'notas']);
+    $router->post('/admin/avaliacoes/salvar-notas', [AvaliacaoController::class, 'salvarNotas']);
+    $router->post('/admin/avaliacoes/salvar', [AvaliacaoController::class, 'salvar']);
+
     $router->get('/admin/material', [MaterialController::class, 'index']);
     $router->get('/admin/material/novo', [MaterialController::class, 'novo']);
     $router->get('/admin/material/editar', [MaterialController::class, 'editar']);
@@ -394,6 +410,7 @@ return static function (Router $router): void {
     $router->post('/aluno/notificacoes/marcar-lida', [StudentController::class, 'marcarLida']);
     $router->post('/aluno/chamada/presenca', [StudentController::class, 'registrarPresencaChamada']);
     $router->get('/aluno/chamadas', [StudentController::class, 'chamadas']);
+    $router->get('/aluno/avaliacoes', [StudentController::class, 'avaliacoes']);
     $router->get('/aluno/calendario', [StudentController::class, 'calendario']);
 
     $router->get('/aluno/protocolos', [ProtocoloController::class, 'index']);

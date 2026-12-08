@@ -58,6 +58,11 @@ final class CursoParcelaService
         return $this->repository->inativarParcelaMigrada($id);
     }
 
+    public function inativarParcelaAdministrativa(int $id): bool
+    {
+        return $this->repository->inativarParcelaAdministrativa($id);
+    }
+
     /**
      * Gera as parcelas restantes (2..N) para inscrições feitas pelo site,
      * com vencimento no dia 10 de cada mês. Usa o total_parcelas do plano (cursos_pagamento)
@@ -188,6 +193,11 @@ final class CursoParcelaService
     public function atualizarAsaasInfo(int $id, array $data): bool
     {
         return $this->repository->updateAsaasInfo($id, $data);
+    }
+
+    public function atualizarTotalParcelasDaMatricula(int $idAluno, int $idMatricula, int $totalParcelas): bool
+    {
+        return $this->repository->atualizarTotalParcelasDaMatricula($idAluno, $idMatricula, $totalParcelas);
     }
 
     private function calcularVencimentoMensal(string $dataBase, int $meses): string

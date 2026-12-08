@@ -3,7 +3,7 @@
 -- https://www.phpmyadmin.net/
 --
 -- Host: localhost:3306
--- Tempo de geração: 24/11/2026 às 20:33
+-- Tempo de geração: 07/12/2026 às 19:43
 -- Versão do servidor: 5.7.44-48
 -- Versão do PHP: 8.4.28
 
@@ -75,6 +75,34 @@ CREATE TABLE `alunos` (
   `ativo` tinyint(1) NOT NULL DEFAULT '1',
   `created_at` datetime DEFAULT CURRENT_TIMESTAMP,
   `updated_at` datetime DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8 COLLATE=utf8_unicode_ci;
+
+-- --------------------------------------------------------
+
+--
+-- Estrutura para tabela `avaliacao`
+--
+
+CREATE TABLE `avaliacao` (
+  `id` int(11) NOT NULL,
+  `id_curso` int(11) NOT NULL,
+  `id_disciplina` int(11) NOT NULL,
+  `created_at` datetime NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8 COLLATE=utf8_unicode_ci;
+
+-- --------------------------------------------------------
+
+--
+-- Estrutura para tabela `avaliacao_notas`
+--
+
+CREATE TABLE `avaliacao_notas` (
+  `id` int(11) NOT NULL,
+  `id_avaliacao` int(11) NOT NULL,
+  `id_aluno` int(11) NOT NULL,
+  `nota_1` decimal(4,1) NOT NULL,
+  `nota_2` decimal(4,1) DEFAULT NULL,
+  `created_at` datetime NOT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8 COLLATE=utf8_unicode_ci;
 
 -- --------------------------------------------------------
@@ -1290,11 +1318,11 @@ CREATE TABLE `visitas_paginas` (
   `endereco_pagina` varchar(500) COLLATE utf8mb4_unicode_ci NOT NULL,
   `data_visita` date NOT NULL,
   `hora_visita` time NOT NULL,
+  `created_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` datetime DEFAULT NULL ON UPDATE CURRENT_TIMESTAMP,
   `country_code` varchar(2) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `country` varchar(100) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
-  `city` varchar(100) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
-  `created_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  `updated_at` datetime DEFAULT NULL ON UPDATE CURRENT_TIMESTAMP
+  `city` varchar(100) COLLATE utf8mb4_unicode_ci DEFAULT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- --------------------------------------------------------
@@ -1330,6 +1358,18 @@ ALTER TABLE `acordo_pagamento`
 -- Índices de tabela `alunos`
 --
 ALTER TABLE `alunos`
+  ADD PRIMARY KEY (`id`);
+
+--
+-- Índices de tabela `avaliacao`
+--
+ALTER TABLE `avaliacao`
+  ADD PRIMARY KEY (`id`);
+
+--
+-- Índices de tabela `avaliacao_notas`
+--
+ALTER TABLE `avaliacao_notas`
   ADD PRIMARY KEY (`id`);
 
 --
@@ -1850,6 +1890,18 @@ ALTER TABLE `acordo_pagamento`
 -- AUTO_INCREMENT de tabela `alunos`
 --
 ALTER TABLE `alunos`
+  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT;
+
+--
+-- AUTO_INCREMENT de tabela `avaliacao`
+--
+ALTER TABLE `avaliacao`
+  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT;
+
+--
+-- AUTO_INCREMENT de tabela `avaliacao_notas`
+--
+ALTER TABLE `avaliacao_notas`
   MODIFY `id` int(11) NOT NULL AUTO_INCREMENT;
 
 --

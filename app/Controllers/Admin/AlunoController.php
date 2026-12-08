@@ -268,6 +268,255 @@ final class AlunoController extends Controller
         Session::forget('link_financeiro_migracao');
     }
 
+    public function financeiroManutencao(): void
+    {
+        if (!$this->isStaff()) {
+            Session::setFlash('flash', 'Acesso negado.');
+            $this->redirect('/admin/login');
+            return;
+        }
+
+        $idAluno = (int) ($_GET['id'] ?? 0);
+        $aluno = $this->alunoService->findAluno($idAluno);
+        if (!$aluno) {
+            Session::setFlash('flash', 'Aluno não encontrado.');
+            $this->redirect('/admin/alunos');
+            return;
+        }
+
+        $parcelas = $this->parcelaService->listarPorAluno($idAluno);
+        $this->render('pages/admin/alunos/financeiro_manutencao', [
+            'title' => 'Manutenção financeira: ' . ($aluno['nome'] ?? ''),
+            'currentRoute' => '/admin/alunos/financeiro/manutencao',
+            'aluno' => $aluno,
+            'parcelas' => $parcelas,
+            'dataVencimentoSugerida' => $this->proximoVencimentoFinanceiro($parcelas),
+        ], 'admin');
+    }
+
+    public function criarParcelasFinanceiro(): void
+    {
+        if (!$this->isStaff()) {
+            Session::setFlash('flash', 'Acesso negado.');
+            $this->redirect('/admin/login');
+            return;
+        }
+
+        $idAluno = (int) $this->input('id_aluno', 0);
+        $idReferencia = (int) $this->input('id_parcela_referencia', 0);
+        $numeroInicial = max(1, min(120, (int) $this->input('numero_inicial', 1)));
+        $quantidade = max(1, min(120, (int) $this->input('quantidade_bloco', 1)));
+        $totalParcelas = max(1, min(120, (int) $this->input('total_parcelas', 1)));
+        $valor = $this->valorBrasileiro((string) $this->input('valor', '0'));
+        $intervalo = max(1, min(12, (int) $this->input('intervalo_meses', 1)));
+        $dataInicial = trim((string) $this->input('data_vencimento_inicial', ''));
+        $redirect = '/admin/alunos/financeiro/manutencao?id=' . $idAluno;
+
+        $aluno = $idAluno > 0 ? $this->alunoService->findAluno($idAluno) : null;
+        $parcelas = $idAluno > 0 ? $this->parcelaService->listarPorAluno($idAluno) : [];
+        $porId = [];
+        $numerosAtivos = [];
+        foreach ($parcelas as $parcela) {
+            $porId[(int) ($parcela['id'] ?? 0)] = $parcela;
+            $chave = (int) ($parcela['id_matricula'] ?? 0) . ':' . (int) ($parcela['id_curso'] ?? 0);
+            $numerosAtivos[$chave][(int) ($parcela['numero_parcela'] ?? 0)] = true;
+        }
+
+        $data = \DateTimeImmutable::createFromFormat('!Y-m-d', $dataInicial);
+        $errosData = \DateTimeImmutable::getLastErrors();
+        $dataValida = $data !== false && ($errosData === false || (($errosData['warning_count'] ?? 0) === 0 && ($errosData['error_count'] ?? 0) === 0));
+        $ultimaParcela = $numeroInicial + $quantidade - 1;
+
+        if (!$aluno || !isset($porId[$idReferencia])) {
+            Session::setFlash('flash', 'Selecione um aluno e uma matrícula/curso de referência válidos.');
+            $this->redirect($redirect);
+            return;
+        }
+
+        $referencia = $porId[$idReferencia];
+        $chaveReferencia = (int) ($referencia['id_matricula'] ?? 0) . ':' . (int) ($referencia['id_curso'] ?? 0);
+        $conflitos = [];
+        for ($numero = $numeroInicial; $numero <= $ultimaParcela; $numero++) {
+            if (isset($numerosAtivos[$chaveReferencia][$numero])) {
+                $conflitos[] = $numero;
+            }
+        }
+
+        if ($numeroInicial < 1 || $quantidade < 1 || $ultimaParcela > $totalParcelas || $valor <= 0 || !$dataValida || $conflitos !== []) {
+            $mensagem = $conflitos !== []
+                ? 'Já existem parcelas ativas com os números: ' . implode(', ', $conflitos) . '.'
+                : 'Confira o número inicial, a quantidade do bloco, o total, o valor e o primeiro vencimento.';
+            Session::setFlash('flash', $mensagem);
+            $this->redirect($redirect);
+            return;
+        }
+
+        $asaas = new AsaasService();
+        $customerId = trim((string) ($referencia['asaas_customer'] ?? ''));
+        if ($customerId === '') {
+            $cliente = $asaas->criarCliente([
+                'nome' => $aluno['nome'] ?? '',
+                'cpf' => $aluno['cpf'] ?? '',
+                'email' => $aluno['email'] ?? '',
+                'telefone' => $aluno['telefone'] ?? '',
+            ]);
+            $customerId = is_array($cliente) ? trim((string) ($cliente['id'] ?? '')) : '';
+        }
+
+        if ($customerId === '') {
+            Session::setFlash('flash', 'Não foi possível preparar o cliente no Asaas: ' . ($asaas->getLastError() ?? 'erro desconhecido'));
+            $this->redirect($redirect);
+            return;
+        }
+
+        $criados = [];
+        for ($numero = $numeroInicial; $numero <= $ultimaParcela; $numero++) {
+            $vencimento = $data->modify('+' . (($numero - $numeroInicial) * $intervalo) . ' months')->format('Y-m-d');
+            $idParcela = $this->parcelaService->criar([
+                'id_curso' => (int) ($referencia['id_curso'] ?? 0),
+                'id_pagamento' => (int) ($referencia['id_pagamento'] ?? 0),
+                'id_turma' => (int) ($referencia['id_turma'] ?? 0),
+                'numero_parcela' => $numero,
+                'total_parcelas' => $totalParcelas,
+                'descricao_pagamento' => (string) ($referencia['descricao_pagamento'] ?? 'Parcelas'),
+                'nome' => (string) ($aluno['nome'] ?? $referencia['nome'] ?? ''),
+                'cpf' => (string) ($aluno['cpf'] ?? $referencia['cpf'] ?? ''),
+                'email' => (string) ($aluno['email'] ?? $referencia['email'] ?? ''),
+                'telefone' => (string) ($aluno['telefone'] ?? $referencia['telefone'] ?? ''),
+                'valor' => $valor,
+                'data_vencimento' => $vencimento,
+            ]);
+
+            if ($idParcela <= 0) {
+                break;
+            }
+            $this->parcelaService->atualizarStatus($idParcela, 'PENDENTE', $idAluno, (int) ($referencia['id_matricula'] ?? 0));
+            $cobranca = $asaas->criarCobranca([
+                'customer_id' => $customerId,
+                'billing_type' => 'UNDEFINED',
+                'value' => $valor,
+                'due_date' => $vencimento,
+                'description' => (string) ($referencia['descricao_pagamento'] ?? 'Parcela') . ' - ' . $numero . 'ª parcela',
+                'external_reference' => (string) $idParcela,
+            ]);
+
+            if (!$cobranca) {
+                $this->parcelaService->inativarParcelaAdministrativa($idParcela);
+                break;
+            }
+
+            $this->parcelaService->atualizarAsaasInfo($idParcela, [
+                'asaas_customer' => $customerId,
+                'asaas_payment' => (string) ($cobranca['id'] ?? ''),
+                'invoice_url' => (string) ($cobranca['invoiceUrl'] ?? $cobranca['paymentLink'] ?? $cobranca['bankSlipUrl'] ?? ''),
+                'bank_slip_url' => ($cobranca['bankSlipUrl'] ?? '') !== '' ? (string) $cobranca['bankSlipUrl'] : null,
+                'status' => (string) ($cobranca['status'] ?? 'PENDING'),
+            ]);
+            $criados[] = $idParcela;
+            $this->logService->log('criar', 'curso_parcela', $idParcela, 'Parcela criada pela manutenção financeira em bloco.');
+        }
+
+        $idMatricula = (int) ($referencia['id_matricula'] ?? 0);
+        if ($criados !== [] && $idMatricula > 0) {
+            $this->parcelaService->atualizarTotalParcelasDaMatricula($idAluno, $idMatricula, $totalParcelas);
+        }
+
+        $mensagem = count($criados) . ' parcela(s) criada(s) com cobrança no Asaas.';
+        if (count($criados) < $quantidade) {
+            $mensagem .= ' O bloco foi interrompido: ' . ($asaas->getLastError() ?? 'não foi possível criar uma das cobranças.');
+        }
+        Session::setFlash('flash', $mensagem);
+        $this->redirect($redirect);
+    }
+
+    /** @param array<int, array<string, mixed>> $parcelas */
+    private function proximoVencimentoFinanceiro(array $parcelas): string
+    {
+        $ultima = '';
+        foreach ($parcelas as $parcela) {
+            $vencimento = (string) ($parcela['data_vencimento'] ?? '');
+            if ($vencimento > $ultima) {
+                $ultima = $vencimento;
+            }
+        }
+
+        try {
+            return ($ultima !== '' ? new \DateTimeImmutable($ultima) : new \DateTimeImmutable('today'))
+                ->modify('+1 month')->format('Y-m-d');
+        } catch (\Throwable) {
+            return date('Y-m-d');
+        }
+    }
+
+    public function excluirParcelasFinanceiro(): void
+    {
+        if (!$this->isStaff()) {
+            Session::setFlash('flash', 'Acesso negado.');
+            $this->redirect('/admin/login');
+            return;
+        }
+
+        $idAluno = (int) $this->input('id_aluno', 0);
+        $idsRecebidos = $this->input('ids_parcela', []);
+        $ids = is_array($idsRecebidos) ? array_values(array_unique(array_map('intval', $idsRecebidos))) : [];
+        $redirect = '/admin/alunos/financeiro/manutencao?id=' . $idAluno;
+
+        if ($idAluno <= 0 || $ids === []) {
+            Session::setFlash('flash', 'Selecione ao menos uma parcela para excluir.');
+            $this->redirect($redirect);
+            return;
+        }
+
+        $parcelasPorId = [];
+        foreach ($this->parcelaService->listarPorAluno($idAluno) as $parcela) {
+            $parcelasPorId[(int) ($parcela['id'] ?? 0)] = $parcela;
+        }
+
+        $asaas = new AsaasService();
+        $excluidas = 0;
+        $ignoradas = 0;
+        $erros = [];
+
+        foreach ($ids as $idParcela) {
+            $parcela = $parcelasPorId[$idParcela] ?? null;
+            if (!is_array($parcela)) {
+                $ignoradas++;
+                continue;
+            }
+
+            $status = (string) ($parcela['status'] ?? 'PENDENTE');
+            if (in_array($status, ['RECEBIDO', 'CONFIRMADO'], true)) {
+                $ignoradas++;
+                continue;
+            }
+
+            $paymentId = trim((string) ($parcela['asaas_payment'] ?? ''));
+            if ($paymentId !== '' && !$asaas->cancelarCobranca($paymentId)) {
+                $erros[] = $idParcela . ' (' . ($asaas->getLastError() ?? 'falha no Asaas') . ')';
+                continue;
+            }
+
+            if (!$this->parcelaService->inativarParcelaAdministrativa($idParcela)) {
+                $erros[] = $idParcela . ' (falha ao atualizar o financeiro local)';
+                continue;
+            }
+
+            $excluidas++;
+            $this->logService->log('excluir', 'curso_parcela', $idParcela, 'Parcela cancelada na manutenção financeira; cobrança do Asaas cancelada quando existente.');
+        }
+
+        $mensagem = $excluidas . ' parcela(s) cancelada(s) com sucesso.';
+        if ($ignoradas > 0) {
+            $mensagem .= ' ' . $ignoradas . ' parcela(s) paga(s) ou inválida(s) foram preservadas.';
+        }
+        if ($erros !== []) {
+            $mensagem .= ' Falhas: ' . implode(', ', $erros) . '.';
+        }
+
+        Session::setFlash('flash', $mensagem);
+        $this->redirect($redirect);
+    }
+
     public function novo(): void
     {
         if (!$this->isStaff()) {

@@ -138,6 +138,35 @@ final class CursoParcelaRepository
         }
     }
 
+    public function atualizarTotalParcelasDaMatricula(int $idAluno, int $idMatricula, int $totalParcelas): bool
+    {
+        if ($idAluno <= 0 || $idMatricula <= 0 || $totalParcelas <= 0) {
+            return false;
+        }
+
+        try {
+            $pdo = Database::connection();
+            if (!$pdo instanceof PDO) {
+                return false;
+            }
+
+            $stmt = $pdo->prepare('UPDATE curso_parcela
+                                   SET total_parcelas = :total_parcelas,
+                                       updated_at = CURRENT_TIMESTAMP
+                                   WHERE id_aluno = :id_aluno
+                                     AND id_matricula = :id_matricula
+                                     AND ativo = 1');
+            return $stmt->execute([
+                ':total_parcelas' => $totalParcelas,
+                ':id_aluno' => $idAluno,
+                ':id_matricula' => $idMatricula,
+            ]);
+        } catch (\Throwable $e) {
+            error_log('[CURSO_PARCELA] Erro ao atualizar total de parcelas: ' . $e->getMessage());
+            return false;
+        }
+    }
+
     public function vincularAcordo(int $id, int $idAcordo): bool
     {
         $pdo = Database::connection();
@@ -506,6 +535,39 @@ final class CursoParcelaRepository
             return $stmt->execute([':id' => $id]);
         } catch (\Throwable $e) {
             error_log('[CURSO_PARCELA] Erro em inativarParcelaMigrada: ' . $e->getMessage());
+            return false;
+        }
+    }
+
+    /**
+     * Cancela uma parcela não paga sem apagar seu histórico local.
+     * A cobrança do Asaas é cancelada pelo serviço antes desta operação.
+     */
+    public function inativarParcelaAdministrativa(int $id): bool
+    {
+        if ($id <= 0) {
+            return false;
+        }
+
+        try {
+            $pdo = Database::connection();
+            if (!$pdo instanceof PDO) {
+                return false;
+            }
+
+            $stmt = $pdo->prepare('UPDATE curso_parcela
+                                   SET asaas_payment = NULL,
+                                       invoice_url = NULL,
+                                       bank_slip_url = NULL,
+                                       status = \'CANCELADO\',
+                                       ativo = 0,
+                                       updated_at = CURRENT_TIMESTAMP
+                                   WHERE id = :id
+                                     AND ativo = 1
+                                     AND status NOT IN (\'RECEBIDO\', \'CONFIRMADO\')');
+            return $stmt->execute([':id' => $id]);
+        } catch (\Throwable $e) {
+            error_log('[CURSO_PARCELA] Erro ao cancelar parcela administrativamente: ' . $e->getMessage());
             return false;
         }
     }

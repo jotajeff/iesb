@@ -91,6 +91,11 @@ final class TurmaService
         return $this->repository->listTrocaHistorico($limit);
     }
 
+    public function transferirMatricula(int $idMatricula, int $idTurmaDestino, string $motivo): bool
+    {
+        return $this->repository->transferirMatricula($idMatricula, $idTurmaDestino, $motivo);
+    }
+
     public function turmasDoCurso(int $idCurso): array
     {
         return $this->repository->listByCurso($idCurso);

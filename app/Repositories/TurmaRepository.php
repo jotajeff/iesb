@@ -187,7 +187,7 @@ final class TurmaRepository
         $nome = trim($nome);
 
         try {
-            $sql = 'SELECT m.id, m.id_aluno, m.id_curso, m.id_turma, m.data_matricula,
+            $sql = 'SELECT m.id, m.numero, m.id_aluno, m.id_curso, m.id_turma, m.data_matricula,
                            a.nome AS aluno_nome, t.nome AS turma_nome, c.nome AS curso_nome
                     FROM matricula m
                     INNER JOIN alunos a ON a.id = m.id_aluno
@@ -222,7 +222,7 @@ final class TurmaRepository
         $nome = trim($nome);
 
         try {
-            $sql = 'SELECT m.id, m.id_aluno, m.id_curso, m.id_turma, m.data_matricula,
+            $sql = 'SELECT m.id, m.numero, m.id_aluno, m.id_curso, m.id_turma, m.data_matricula,
                            a.nome AS aluno_nome, t.nome AS turma_nome, c.nome AS curso_nome
                     FROM matricula m
                     INNER JOIN alunos a ON a.id = m.id_aluno
@@ -391,7 +391,7 @@ final class TurmaRepository
 
         try {
             $sql = 'SELECT id FROM matricula'
-                 . ' WHERE id_aluno = :id_aluno AND id_turma = :id_turma'
+                 . ' WHERE id_aluno = :id_aluno AND id_turma = :id_turma AND ativo = 1'
                  . ' LIMIT 1';
 
             $stmt = $pdo->prepare($sql);
@@ -415,9 +415,10 @@ final class TurmaRepository
         }
 
         try {
-            $sql = 'SELECT m.id, m.id_aluno, m.id_turma, m.data_matricula, m.status,'
-                 . ' t.nome AS turma_nome, c.nome AS curso_nome'
+            $sql = 'SELECT m.id, m.numero, m.id_aluno, m.id_curso, m.id_turma, m.ativo, m.data_matricula, m.status,'
+                 . ' a.nome AS aluno_nome, t.nome AS turma_nome, c.nome AS curso_nome'
                  . ' FROM matricula m'
+                 . ' INNER JOIN alunos a ON a.id = m.id_aluno'
                  . ' INNER JOIN turmas t ON m.id_turma = t.id'
                  . ' INNER JOIN cursos c ON t.id_curso = c.id'
                  . ' WHERE m.id = :id'
@@ -443,13 +444,103 @@ final class TurmaRepository
         }
 
         try {
-            $sql = 'UPDATE matricula SET id_turma = :id_turma WHERE id = :id';
+            $sql = 'UPDATE matricula m'
+                 . ' INNER JOIN turmas t ON t.id = :id_turma'
+                 . ' SET m.id_turma = t.id, m.id_curso = t.id_curso'
+                 . ' WHERE m.id = :id';
             $stmt = $pdo->prepare($sql);
             $stmt->bindValue(':id_turma', $idNovaTurma, PDO::PARAM_INT);
             $stmt->bindValue(':id', $idMatricula, PDO::PARAM_INT);
             return $stmt->execute();
         } catch (\Throwable $e) {
             error_log('[MATRICULA] Erro em updateMatriculaTurma: ' . $e->getMessage());
+            return false;
+        }
+    }
+
+    public function transferirMatricula(int $idMatricula, int $idTurmaDestino, string $motivo): bool
+    {
+        $pdo = Database::connection();
+        $motivo = trim($motivo);
+
+        if (!$pdo instanceof PDO || $idMatricula <= 0 || $idTurmaDestino <= 0 || $motivo === '') {
+            return false;
+        }
+
+        try {
+            if (!$pdo->beginTransaction()) {
+                return false;
+            }
+
+            $stmt = $pdo->prepare(
+                'SELECT id, id_aluno, id_turma FROM matricula WHERE id = :id AND ativo = 1 LIMIT 1 FOR UPDATE'
+            );
+            $stmt->bindValue(':id', $idMatricula, PDO::PARAM_INT);
+            $stmt->execute();
+            $matricula = $stmt->fetch();
+
+            if (!is_array($matricula)) {
+                throw new \RuntimeException('Matrícula ativa não encontrada.');
+            }
+
+            $idAluno = (int) ($matricula['id_aluno'] ?? 0);
+            $idTurmaOrigem = (int) ($matricula['id_turma'] ?? 0);
+
+            if ($idTurmaOrigem === $idTurmaDestino) {
+                throw new \RuntimeException('A turma de destino deve ser diferente da turma atual.');
+            }
+
+            $stmt = $pdo->prepare('SELECT id, id_curso, ativo FROM turmas WHERE id = :id LIMIT 1');
+            $stmt->bindValue(':id', $idTurmaDestino, PDO::PARAM_INT);
+            $stmt->execute();
+            $turmaDestino = $stmt->fetch();
+
+            if (!is_array($turmaDestino) || (int) ($turmaDestino['ativo'] ?? 0) !== 1) {
+                throw new \RuntimeException('Turma de destino não encontrada ou inativa.');
+            }
+
+            $stmt = $pdo->prepare(
+                'SELECT id FROM matricula'
+                . ' WHERE id_aluno = :id_aluno AND id_turma = :id_turma AND ativo = 1 AND id <> :id'
+                . ' LIMIT 1'
+            );
+            $stmt->bindValue(':id_aluno', $idAluno, PDO::PARAM_INT);
+            $stmt->bindValue(':id_turma', $idTurmaDestino, PDO::PARAM_INT);
+            $stmt->bindValue(':id', $idMatricula, PDO::PARAM_INT);
+            $stmt->execute();
+
+            if ($stmt->fetchColumn() !== false) {
+                throw new \RuntimeException('O aluno já possui matrícula ativa na turma de destino.');
+            }
+
+            $stmt = $pdo->prepare(
+                'UPDATE matricula'
+                . ' SET id_turma = :id_turma, id_curso = :id_curso'
+                . ' WHERE id = :id'
+            );
+            $stmt->bindValue(':id_turma', $idTurmaDestino, PDO::PARAM_INT);
+            $stmt->bindValue(':id_curso', (int) ($turmaDestino['id_curso'] ?? 0), PDO::PARAM_INT);
+            $stmt->bindValue(':id', $idMatricula, PDO::PARAM_INT);
+            $stmt->execute();
+
+            $stmt = $pdo->prepare(
+                'INSERT INTO turma_troca (id_origem, id_destino, id_aluno, motivo)'
+                . ' VALUES (:id_origem, :id_destino, :id_aluno, :motivo)'
+            );
+            $stmt->bindValue(':id_origem', $idTurmaOrigem, PDO::PARAM_INT);
+            $stmt->bindValue(':id_destino', $idTurmaDestino, PDO::PARAM_INT);
+            $stmt->bindValue(':id_aluno', $idAluno, PDO::PARAM_INT);
+            $stmt->bindValue(':motivo', $motivo, PDO::PARAM_STR);
+            $stmt->execute();
+
+            $pdo->commit();
+
+            return true;
+        } catch (\Throwable $e) {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            error_log('[TURMAS] Erro em transferirMatricula: ' . $e->getMessage());
             return false;
         }
     }
