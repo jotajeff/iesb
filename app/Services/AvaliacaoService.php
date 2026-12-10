@@ -70,13 +70,18 @@ final class AvaliacaoService
         return false;
     }
 
-    public function salvarNota(int $idAvaliacao, int $idAluno, float $nota1, ?float $nota2 = null): int
-    {
+    public function salvarNota(
+        int $idAvaliacao,
+        int $idAluno,
+        float $nota1,
+        ?float $nota2 = null,
+        ?float $nota3 = null
+    ): int {
         if ($idAvaliacao <= 0 || $idAluno <= 0) {
             return 0;
         }
 
-        return $this->repository->salvarNota($idAvaliacao, $idAluno, $nota1, $nota2);
+        return $this->repository->salvarNota($idAvaliacao, $idAluno, $nota1, $nota2, $nota3);
     }
 
     public function alunosComNotas(int $idAvaliacao): array
@@ -87,6 +92,16 @@ final class AvaliacaoService
     public function listarDoAluno(int $idAluno): array
     {
         return $this->repository->listarDoAluno($idAluno);
+    }
+
+    public function criterio(int $idAvaliacao): ?int
+    {
+        return $this->repository->criterioPorAvaliacao($idAvaliacao);
+    }
+
+    public function salvarCriterio(int $idAvaliacao, int $criterio): int
+    {
+        return $this->repository->salvarCriterio($idAvaliacao, $criterio);
     }
 
     public function lastError(): ?string

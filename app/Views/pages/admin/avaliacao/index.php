@@ -36,14 +36,15 @@ $formatarData = static function (?string $valor): string {
             <th style="width:5rem;"><i class="bi bi-hash"></i></th>
             <th><i class="bi bi-journal-bookmark me-1"></i>Curso</th>
             <th><i class="bi bi-book me-1"></i>Disciplina</th>
+            <th style="width:11rem;"><i class="bi bi-list-check me-1"></i>Critério</th>
             <th style="width:11rem;"><i class="bi bi-calendar-event me-1"></i>Criada em</th>
-            <th style="width:9rem;" class="text-end"><i class="bi bi-gear me-1"></i>Ações</th>
+            <th style="width:14rem;" class="text-end"><i class="bi bi-gear me-1"></i>Ações</th>
           </tr>
         </thead>
         <tbody>
           <?php if (empty($avaliacoes)): ?>
             <tr>
-              <td colspan="5" class="text-muted py-4 text-center">
+              <td colspan="6" class="text-muted py-4 text-center">
                 <i class="bi bi-inbox me-1"></i>Nenhuma avaliação cadastrada.
               </td>
             </tr>
@@ -54,11 +55,20 @@ $formatarData = static function (?string $valor): string {
             $id = (int) ($avaliacao['id'] ?? 0);
             $cursoNome = trim((string) ($avaliacao['curso_nome'] ?? ''));
             $disciplinaNome = trim((string) ($avaliacao['disciplina_nome'] ?? ''));
+            $criterio = $avaliacao['criterio'] ?? null;
+            $criterio = $criterio === null ? null : (int) $criterio;
             ?>
             <tr>
               <td><?= $id ?></td>
               <td class="text-break"><?= htmlspecialchars($cursoNome !== '' ? $cursoNome : '-', ENT_QUOTES, 'UTF-8') ?></td>
               <td class="text-break"><?= htmlspecialchars($disciplinaNome !== '' ? $disciplinaNome : '-', ENT_QUOTES, 'UTF-8') ?></td>
+              <td>
+                <?php if (in_array($criterio, [1, 2, 3], true)): ?>
+                  <span class="badge bg-success"><i class="bi bi-list-check me-1"></i>Critério <?= $criterio ?></span>
+                <?php else: ?>
+                  <span class="badge bg-danger"><i class="bi bi-ban me-1"></i>Sem critério</span>
+                <?php endif; ?>
+              </td>
               <td><?= htmlspecialchars($formatarData($avaliacao['created_at'] ?? ''), ENT_QUOTES, 'UTF-8') ?></td>
               <td class="text-end">
                 <div class="d-inline-flex gap-1">
@@ -68,6 +78,12 @@ $formatarData = static function (?string $valor): string {
                       href="/admin/avaliacoes/<?= $id ?>/lancar"
                       title="Lançar notas dos alunos">
                       <i class="bi bi-pencil-square"></i>
+                    </a>
+                    <a
+                      class="btn btn-outline-info btn-sm"
+                      href="/admin/avaliacoes/<?= $id ?>/criterio"
+                      title="Definir critério da avaliação">
+                      <i class="bi bi-list-check me-1"></i>Critério
                     </a>
                   <?php endif; ?>
                   <a

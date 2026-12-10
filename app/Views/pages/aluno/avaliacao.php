@@ -28,7 +28,12 @@ $formatarData = static function (?string $valor): string {
 };
 
 $grupos = [];
+$maxNotas = 1;
 foreach ($avaliacoes as $avaliacao) {
+    $criterio = (int) ($avaliacao['criterio'] ?? 0);
+    $quantidadeNotas = in_array($criterio, [1, 2, 3], true) ? $criterio : 1;
+    $maxNotas = max($maxNotas, $quantidadeNotas);
+
     $curso = trim((string) ($avaliacao['curso_nome'] ?? ''));
     $curso = $curso !== '' ? $curso : 'Curso não identificado';
     $grupos[$curso][] = $avaliacao;
@@ -56,16 +61,41 @@ foreach ($avaliacoes as $avaliacao) {
                   <th><i class="bi bi-book me-1"></i>Disciplina</th>
                   <th style="width:8rem;" class="text-center"><i class="bi bi-calendar-event me-1"></i>Data</th>
                   <th style="width:7rem;" class="text-center"><i class="bi bi-1-circle me-1"></i>Nota 1</th>
-                  <th style="width:7rem;" class="text-center"><i class="bi bi-2-circle me-1"></i>Nota 2</th>
+                  <?php if ($maxNotas >= 2): ?>
+                    <th style="width:7rem;" class="text-center"><i class="bi bi-2-circle me-1"></i>Nota 2</th>
+                  <?php endif; ?>
+                  <?php if ($maxNotas >= 3): ?>
+                    <th style="width:7rem;" class="text-center"><i class="bi bi-3-circle me-1"></i>Nota 3</th>
+                  <?php endif; ?>
                   <th style="width:7rem;" class="text-center"><i class="bi bi-calculator me-1"></i>Média</th>
                 </tr>
               </thead>
               <tbody>
                 <?php foreach ($itens as $item): ?>
                   <?php
+                  $criterio = (int) ($item['criterio'] ?? 0);
+                  $quantidadeNotas = in_array($criterio, [1, 2, 3], true) ? $criterio : 1;
                   $nota1 = $item['nota_1'] ?? null;
                   $nota2 = $item['nota_2'] ?? null;
-                  $media = ($nota1 !== null && $nota2 !== null) ? ((float) $nota1 + (float) $nota2) / 2 : null;
+                  $nota3 = $item['nota_3'] ?? null;
+                  if ($nota3 !== null && (float) $nota3 <= 0) {
+                      $nota3 = null;
+                  }
+                  $notas = [$nota1];
+                  if ($quantidadeNotas >= 2) {
+                      $notas[] = $nota2;
+                  }
+                  if ($quantidadeNotas >= 3) {
+                      $notas[] = $nota3;
+                  }
+                  $media = null;
+                  if (!in_array(null, $notas, true)) {
+                      $soma = 0.0;
+                      foreach ($notas as $nota) {
+                          $soma += (float) $nota;
+                      }
+                      $media = $soma / count($notas);
+                  }
                   $disciplina = trim((string) ($item['disciplina_nome'] ?? ''));
                   ?>
                   <tr>
@@ -78,13 +108,28 @@ foreach ($avaliacoes as $avaliacao) {
                         <?= htmlspecialchars($formatarNota($nota1), ENT_QUOTES, 'UTF-8') ?>
                       <?php endif; ?>
                     </td>
-                    <td class="text-center">
-                      <?php if ($nota2 === null): ?>
-                        <span class="badge bg-secondary-subtle text-secondary-emphasis">Aguardando</span>
-                      <?php else: ?>
-                        <?= htmlspecialchars($formatarNota($nota2), ENT_QUOTES, 'UTF-8') ?>
-                      <?php endif; ?>
-                    </td>
+                    <?php if ($maxNotas >= 2): ?>
+                      <td class="text-center">
+                        <?php if ($quantidadeNotas < 2): ?>
+                          <span class="text-muted" title="Não se aplica a este critério">-</span>
+                        <?php elseif ($nota2 === null): ?>
+                          <span class="badge bg-secondary-subtle text-secondary-emphasis">Aguardando</span>
+                        <?php else: ?>
+                          <?= htmlspecialchars($formatarNota($nota2), ENT_QUOTES, 'UTF-8') ?>
+                        <?php endif; ?>
+                      </td>
+                    <?php endif; ?>
+                    <?php if ($maxNotas >= 3): ?>
+                      <td class="text-center">
+                        <?php if ($quantidadeNotas < 3): ?>
+                          <span class="text-muted" title="Não se aplica a este critério">-</span>
+                        <?php elseif ($nota3 === null): ?>
+                          <span class="badge bg-secondary-subtle text-secondary-emphasis">Aguardando</span>
+                        <?php else: ?>
+                          <?= htmlspecialchars($formatarNota($nota3), ENT_QUOTES, 'UTF-8') ?>
+                        <?php endif; ?>
+                      </td>
+                    <?php endif; ?>
                     <td class="text-center">
                       <?php if ($media === null): ?>
                         <span class="badge bg-warning-subtle text-warning-emphasis">Em andamento</span>

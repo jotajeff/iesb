@@ -89,7 +89,8 @@ Não há testes, linting, typecheck ou CI.
 | `visitas_paginas` | Visitas (pagina_id, ip, user_agent, referer, utm_*, data_visita, hora_visita, country_code/country/city) |
 | `leads` | Captura de leads da home (nome, telefone, email, interesse, situacao, ip) |
 | `avaliacao` | Avaliações por curso/disciplina (id_curso, id_disciplina, created_at) |
-| `avaliacao_notas` | Notas por avaliação/aluno (nota_1, nota_2 `DECIMAL(4,1)` 0–10); self-healing em `AvaliacaoRepository::ensureNotasSchema()` |
+| `avaliacao_criterio` | Critério da avaliação (avaliacao_id, criterio 1–3); um registro por avaliação (upsert), self-healing em `AvaliacaoRepository::ensureCriterioSchema()` |
+| `avaliacao_notas` | Notas por avaliação/aluno (nota_1, nota_2 `DECIMAL(4,1)` 0–10; nota_3 `DECIMAL(4,1) NOT NULL DEFAULT 0`, onde 0 = não lançada/não se aplica); self-healing em `AvaliacaoRepository::ensureNotasSchema()` |
 | `turma_troca` | Histórico de trocas de turma (id_origem, id_destino, id_aluno, motivo, created_at) |
 
 ## Frontend
@@ -208,7 +209,8 @@ Não há testes, linting, typecheck ou CI.
 - **Layout**: `aluno_topo.php` (menu com Secretaria: Perfil, Endereço, **Documentos** → subitens *Aluno* `/aluno/documentos` e *Secretaria* `/aluno/secretaria`, Protocolos, divider, Chamadas, Avaliações, Calendário), `aluno_footer.php` (fixo ao fundo via `</main>` correto no `aluno.php`).
 - **Dashboard**: documentos pendentes, aviso endereço, aviso parcela, chamada aberta, banners, cards (cursos matriculados, notificações), grid "Amplie Seus Conhecimentos", notícias, rodapé com horário do servidor.
 - **Chamadas**: página dedicada (`/aluno/chamadas`) com chamada aberta + histórico completo (presença e ausentes futuras = "Agendada").
-- **Avaliações**: página `/aluno/avaliacoes` (`StudentController::avaliacoes`, view `pages/aluno/avaliacao.php`) agrupa notas por curso; mostra Nota 1/Nota 2 ("Aguardando" quando vazias), média ("Em andamento" até a nota 2) e badge verde para média ≥ 6 e vermelho abaixo disso.
+- **Avaliações**: página `/aluno/avaliacoes` (`StudentController::avaliacoes`, view `pages/aluno/avaliacao.php`) agrupa notas por curso; o cabeçalho traz Nota 1/2/3 conforme os critérios das avaliações do aluno. Cada linha exibe apenas as notas aplicáveis ao seu critério ("Aguardando" quando vazias, "—" quando não se aplica) e a média calculada sobre essas notas ("Em andamento" até todas serem lançadas); badge verde para média ≥ 6 e vermelho abaixo disso.
+- **Financeiro**: `/aluno/financeiro` (view `pages/aluno/financeiro.php`) agrupa parcelas por curso. Quando `authUser.id === 97` (`id_aluno`), a view exibe o alerta **Em manutenção** e aplica a classe `financeiro-em-manutencao`: todo o quadro fica em tons de cinza (`filter: grayscale(1)`, `opacity: .55`) com `pointer-events: none`, e o botão **Pagar** vira `<button disabled>` (sem link). É uma trava **apenas visual** na view — o controller/rota `/financeiro/parcela/{id}` não é bloqueado.
 - **Calendário**: grade mensal por ano (apenas meses com aulas), dias de aula em badge preto, indicadores de presença/ausência (cores do sistema) — aulas futuras sem indicador.
 - **Vídeo**: `/aluno/video?id=` registra acesso em `logs_auditoria` (`acao='visualizar'`, `entidade='video'`). Botão **Marcar vídeo como visto** → `POST /aluno/video/confirmar`: idempotente, insere em `visualizacao` (`ativo=1`, IP) e log `confirmar`.
 - **Professor**: foto via tabela `imagem` (`tabela_fk='usuarios'`), titulação exibida, cards com nome + titulação.
@@ -262,12 +264,15 @@ Não há testes, linting, typecheck ou CI.
 
 ## Módulo Avaliações (admin + aluno)
 
-- `Admin\AvaliacaoController` + `AvaliacaoService`/`AvaliacaoRepository`; rotas `/admin/avaliacoes` (index), `/novo`, `/disciplinas` (AJAX), `/{id}/lancar`, `/{id}/notas`, `POST /salvar` e `POST /salvar-notas`.
-- Acesso por permissão explícita em `/admin/avaliacoes` (`consultar` para listar/lançar/ver, `inserir` para criar e lançar notas); `guard()` redireciona para `/admin/login`.
-- Uma avaliação é criada por curso+disciplina (`AvaliacaoService::salvar()` valida que a disciplina pertence ao curso e é ativa); não há edição/exclusão de avaliações, apenas de notas.
-- Lançamento: `POST /salvar-notas` com `id_avaliacao`, `id_aluno`, `nota_1` (obrigatória) e `nota_2` (opcional), 0–10 com decimais (vírgula ou ponto); valida que o aluno pertence ao curso via matrícula ativa. `salvarNota()` faz upsert por `(id_avaliacao, id_aluno)` e **preserva a nota 2** quando só a nota 1 é reenviada.
-- `avaliacao_notas.nota_1`/`nota_2` são `DECIMAL(4,1)`; `ensureNotasSchema()` converte colunas inteiras antigas e permite `nota_2` nula.
-- Consulta do aluno: `AvaliacaoRepository::listarDoAluno()` traz apenas avaliações de cursos com matrícula ativa, com `LEFT JOIN` nas notas do aluno.
+- `Admin\AvaliacaoController` + `AvaliacaoService`/`AvaliacaoRepository`; rotas `/admin/avaliacoes` (index), `/novo`, `/disciplinas` (AJAX), `/{id}/lancar`, `/{id}/notas`, `/{id}/criterio`, `POST /criterio/salvar`, `POST /salvar` e `POST /salvar-notas`.
+- Acesso por permissão explícita em `/admin/avaliacoes` (`consultar` para listar/lançar/ver, `inserir` para criar, definir critério e lançar notas); `guard()` redireciona para `/admin/login`.
+- Uma avaliação é criada por curso+disciplina (`AvaliacaoService::salvar()` valida que a disciplina pertence ao curso e é ativa); não há edição/exclusão de avaliações, apenas de critério e notas.
+- **Critério**: `/admin/avaliacoes/{id}/criterio` (view `pages/admin/avaliacao/criterio.php`) define `criterio` 1, 2 ou 3 via `POST /admin/avaliacoes/criterio/salvar` (hidden `id_avaliacao`); `AvaliacaoRepository::salvarCriterio()` faz upsert em `avaliacao_criterio`. Na listagem (`index.php`), a coluna **Critério** mostra badge verde com o número ou badge `bg-danger` com ícone `bi-ban` quando não definido.
+- Lançamento: `POST /salvar-notas` com `id_avaliacao`, `id_aluno`, `nota_1` (obrigatória em todos os critérios), `nota_2` (critérios 2 e 3) e `nota_3` (critério 3), 0–10 com decimais (vírgula ou ponto); valida que o aluno pertence ao curso via matrícula ativa. `salvarNota()` faz upsert por `(id_avaliacao, id_aluno)` e **preserva as notas não reenviadas**; campos fora do critério são descartados.
+- `avaliacao_notas.nota_1`/`nota_2` são `DECIMAL(4,1)`; `nota_3` é `DECIMAL(4,1) NOT NULL DEFAULT 0` — quando o critério é 1 ou 2 (ou a nota 3 ainda não foi lançada), o controller grava `0`, tratado pelas views como "não se aplica/aguardando". `ensureNotasSchema()` converte colunas inteiras antigas, cria/converte `nota_3` e permite `nota_2` nula.
+- `lancar.php`, `admin/avaliacao/notas.php` e `pages/aluno/avaliacao.php` exibem as notas e calculam a média conforme o critério (1 → nota 1; 2 → média de 1 e 2; 3 → média de 1, 2 e 3).
+- Consulta do aluno: `AvaliacaoRepository::listarDoAluno()` traz apenas avaliações de cursos com matrícula ativa, com `LEFT JOIN` nas notas e no critério.
+- Migration manual para servidores com dados: `storage/migration_avaliacao_notas_nota3.sql` troca `NULL` por `0` em `nota_3` e aplica `NOT NULL DEFAULT 0` sem alterar as demais notas (arquivo ignorado pelo Git, enviar manualmente).
 
 ## Troca de Turmas (admin)
 

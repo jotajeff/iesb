@@ -26,13 +26,20 @@ final class AvaliacaoRepository
         }
 
         $this->ensureSchema($pdo);
+        $this->ensureCriterioSchema($pdo);
 
         try {
             $sql = 'SELECT a.id, a.id_curso, a.id_disciplina, a.created_at,
-                           c.nome AS curso_nome, d.nome AS disciplina_nome
+                           c.nome AS curso_nome, d.nome AS disciplina_nome,
+                           ac.criterio
                     FROM avaliacao a
                     LEFT JOIN cursos c ON c.id = a.id_curso
                     LEFT JOIN disciplina d ON d.id = a.id_disciplina
+                    LEFT JOIN (
+                        SELECT avaliacao_id, MAX(criterio) AS criterio
+                        FROM avaliacao_criterio
+                        GROUP BY avaliacao_id
+                    ) ac ON ac.avaliacao_id = a.id
                     ORDER BY a.id DESC';
 
             $stmt = $pdo->query($sql);
@@ -102,14 +109,17 @@ final class AvaliacaoRepository
         }
 
         $this->ensureSchema($pdo);
+        $this->ensureCriterioSchema($pdo);
 
         try {
             $stmt = $pdo->prepare(
                 'SELECT a.id, a.id_curso, a.id_disciplina, a.created_at,
-                        c.nome AS curso_nome, d.nome AS disciplina_nome
+                        c.nome AS curso_nome, d.nome AS disciplina_nome,
+                        ac.criterio
                  FROM avaliacao a
                  LEFT JOIN cursos c ON c.id = a.id_curso
                  LEFT JOIN disciplina d ON d.id = a.id_disciplina
+                 LEFT JOIN avaliacao_criterio ac ON ac.avaliacao_id = a.id
                  WHERE a.id = :id LIMIT 1'
             );
             $stmt->bindValue(':id', $id, PDO::PARAM_INT);
@@ -182,8 +192,13 @@ final class AvaliacaoRepository
         }
     }
 
-    public function salvarNota(int $idAvaliacao, int $idAluno, float $nota1, ?float $nota2 = null): int
-    {
+    public function salvarNota(
+        int $idAvaliacao,
+        int $idAluno,
+        float $nota1,
+        ?float $nota2 = null,
+        ?float $nota3 = null
+    ): int {
         $pdo = Database::connection();
         if (!$pdo instanceof PDO || $idAvaliacao <= 0 || $idAluno <= 0) {
             if (!$pdo instanceof PDO) {
@@ -194,6 +209,7 @@ final class AvaliacaoRepository
 
         $nota1Db = number_format(round($nota1, 1), 1, '.', '');
         $nota2Db = $nota2 === null ? null : number_format(round($nota2, 1), 1, '.', '');
+        $nota3Db = $nota3 === null ? '0.0' : number_format(round($nota3, 1), 1, '.', '');
 
         $this->ensureNotasSchema($pdo);
 
@@ -206,35 +222,34 @@ final class AvaliacaoRepository
             $stmt->execute();
             $existente = $stmt->fetch();
 
+            $campos = ['nota_1 = :nota_1', 'nota_3 = :nota_3'];
+            $parametros = [':nota_1' => $nota1Db, ':nota_3' => $nota3Db];
+            if ($nota2Db !== null) {
+                $campos[] = 'nota_2 = :nota_2';
+                $parametros[':nota_2'] = $nota2Db;
+            }
+
             if (is_array($existente)) {
                 $idNota = (int) ($existente['id'] ?? 0);
+                $parametros[':id'] = $idNota;
+                $update = $pdo->prepare(
+                    'UPDATE avaliacao_notas SET ' . implode(', ', $campos) . ' WHERE id = :id'
+                );
 
-                if ($nota2Db === null) {
-                    // Mantém a nota 2 já lançada quando apenas a nota 1 é enviada.
-                    $update = $pdo->prepare('UPDATE avaliacao_notas SET nota_1 = :nota_1 WHERE id = :id');
-                    $update->bindValue(':nota_1', $nota1Db, PDO::PARAM_STR);
-                } else {
-                    $update = $pdo->prepare(
-                        'UPDATE avaliacao_notas SET nota_1 = :nota_1, nota_2 = :nota_2 WHERE id = :id'
-                    );
-                    $update->bindValue(':nota_1', $nota1Db, PDO::PARAM_STR);
-                    $update->bindValue(':nota_2', $nota2Db, PDO::PARAM_STR);
-                }
-
-                $update->bindValue(':id', $idNota, PDO::PARAM_INT);
-                $update->execute();
+                $update->execute($parametros);
 
                 return $idNota;
             }
 
             $insert = $pdo->prepare(
-                'INSERT INTO avaliacao_notas (id_avaliacao, id_aluno, nota_1, nota_2, created_at)
-                 VALUES (:id_avaliacao, :id_aluno, :nota_1, :nota_2, NOW())'
+                'INSERT INTO avaliacao_notas (id_avaliacao, id_aluno, nota_1, nota_2, nota_3, created_at)
+                 VALUES (:id_avaliacao, :id_aluno, :nota_1, :nota_2, :nota_3, NOW())'
             );
             $insert->bindValue(':id_avaliacao', $idAvaliacao, PDO::PARAM_INT);
             $insert->bindValue(':id_aluno', $idAluno, PDO::PARAM_INT);
             $insert->bindValue(':nota_1', $nota1Db, PDO::PARAM_STR);
             $insert->bindValue(':nota_2', $nota2Db, $nota2Db === null ? PDO::PARAM_NULL : PDO::PARAM_STR);
+            $insert->bindValue(':nota_3', $nota3Db, PDO::PARAM_STR);
             $insert->execute();
 
             return (int) $pdo->lastInsertId();
@@ -260,7 +275,8 @@ final class AvaliacaoRepository
         try {
             $stmt = $pdo->prepare(
                 'SELECT a.id AS id_aluno, a.nome AS aluno_nome,
-                        MAX(n.nota_1) AS nota_1, MAX(n.nota_2) AS nota_2, MAX(n.created_at) AS created_at
+                        MAX(n.nota_1) AS nota_1, MAX(n.nota_2) AS nota_2, MAX(n.nota_3) AS nota_3,
+                        MAX(n.created_at) AS created_at
                  FROM avaliacao av
                  INNER JOIN matricula m ON m.id_curso = av.id_curso AND m.ativo = 1
                  INNER JOIN alunos a ON a.id = m.id_aluno AND a.ativo = 1
@@ -291,16 +307,18 @@ final class AvaliacaoRepository
         }
 
         $this->ensureSchema($pdo);
+        $this->ensureCriterioSchema($pdo);
         $this->ensureNotasSchema($pdo);
 
         try {
             $stmt = $pdo->prepare(
                 'SELECT av.id, av.id_curso, av.id_disciplina, av.created_at,
                         c.nome AS curso_nome, d.nome AS disciplina_nome,
-                        n.nota_1, n.nota_2
+                        ac.criterio, n.nota_1, n.nota_2, n.nota_3
                  FROM avaliacao av
                  LEFT JOIN cursos c ON c.id = av.id_curso
                  LEFT JOIN disciplina d ON d.id = av.id_disciplina
+                 LEFT JOIN avaliacao_criterio ac ON ac.avaliacao_id = av.id
                  LEFT JOIN avaliacao_notas n ON n.id_avaliacao = av.id AND n.id_aluno = :id_aluno
                  WHERE EXISTS (
                      SELECT 1 FROM matricula m
@@ -317,6 +335,82 @@ final class AvaliacaoRepository
             $this->lastError = $e->getMessage();
             error_log('[AVALIACAO] Erro ao listar avaliações do aluno: ' . $e->getMessage());
             return [];
+        }
+    }
+
+    public function criterioPorAvaliacao(int $idAvaliacao): ?int
+    {
+        $pdo = Database::connection();
+        if (!$pdo instanceof PDO || $idAvaliacao <= 0) {
+            if (!$pdo instanceof PDO) {
+                $this->lastError = 'Não foi possível conectar ao banco de dados.';
+            }
+            return null;
+        }
+
+        $this->ensureCriterioSchema($pdo);
+
+        try {
+            $stmt = $pdo->prepare(
+                'SELECT criterio FROM avaliacao_criterio WHERE avaliacao_id = :id LIMIT 1'
+            );
+            $stmt->bindValue(':id', $idAvaliacao, PDO::PARAM_INT);
+            $stmt->execute();
+            $criterio = $stmt->fetchColumn();
+
+            return $criterio === false ? null : (int) $criterio;
+        } catch (\Throwable $e) {
+            $this->lastError = $e->getMessage();
+            error_log('[AVALIACAO] Erro ao buscar critério: ' . $e->getMessage());
+            return null;
+        }
+    }
+
+    public function salvarCriterio(int $idAvaliacao, int $criterio): int
+    {
+        if ($idAvaliacao <= 0 || $criterio < 1 || $criterio > 3) {
+            return 0;
+        }
+
+        $pdo = Database::connection();
+        if (!$pdo instanceof PDO) {
+            $this->lastError = 'Não foi possível conectar ao banco de dados.';
+            return 0;
+        }
+
+        $this->ensureCriterioSchema($pdo);
+
+        try {
+            $stmt = $pdo->prepare(
+                'SELECT id FROM avaliacao_criterio WHERE avaliacao_id = :id LIMIT 1'
+            );
+            $stmt->bindValue(':id', $idAvaliacao, PDO::PARAM_INT);
+            $stmt->execute();
+            $idCriterio = (int) $stmt->fetchColumn();
+
+            if ($idCriterio > 0) {
+                $update = $pdo->prepare(
+                    'UPDATE avaliacao_criterio SET criterio = :criterio WHERE id = :id'
+                );
+                $update->bindValue(':criterio', $criterio, PDO::PARAM_INT);
+                $update->bindValue(':id', $idCriterio, PDO::PARAM_INT);
+                $update->execute();
+
+                return $idCriterio;
+            }
+
+            $insert = $pdo->prepare(
+                'INSERT INTO avaliacao_criterio (avaliacao_id, criterio) VALUES (:id, :criterio)'
+            );
+            $insert->bindValue(':id', $idAvaliacao, PDO::PARAM_INT);
+            $insert->bindValue(':criterio', $criterio, PDO::PARAM_INT);
+            $insert->execute();
+
+            return (int) $pdo->lastInsertId();
+        } catch (\Throwable $e) {
+            $this->lastError = $e->getMessage();
+            error_log('[AVALIACAO] Erro ao salvar critério: ' . $e->getMessage());
+            return 0;
         }
     }
 
@@ -343,6 +437,30 @@ final class AvaliacaoRepository
         }
     }
 
+    private static bool $criterioSchemaChecked = false;
+
+    private function ensureCriterioSchema(PDO $pdo): void
+    {
+        if (self::$criterioSchemaChecked) {
+            return;
+        }
+
+        try {
+            $pdo->exec(
+                'CREATE TABLE IF NOT EXISTS `avaliacao_criterio` ('
+                . ' `id` INT(11) NOT NULL AUTO_INCREMENT,'
+                . ' `avaliacao_id` INT(11) NOT NULL,'
+                . ' `criterio` TINYINT(1) NOT NULL,'
+                . ' PRIMARY KEY (`id`)'
+                . ') ENGINE=InnoDB DEFAULT CHARSET=utf8 COLLATE=utf8_unicode_ci'
+            );
+            self::$criterioSchemaChecked = true;
+        } catch (\Throwable $e) {
+            $this->lastError = $e->getMessage();
+            error_log('[AVALIACAO] Erro ao garantir schema de critério: ' . $e->getMessage());
+        }
+    }
+
     private static bool $notasSchemaChecked = false;
 
     private function ensureNotasSchema(PDO $pdo): void
@@ -359,10 +477,19 @@ final class AvaliacaoRepository
                 . ' `id_aluno` INT(11) NOT NULL,'
                 . ' `nota_1` DECIMAL(4,1) NOT NULL,'
                 . ' `nota_2` DECIMAL(4,1) DEFAULT NULL,'
+                . ' `nota_3` DECIMAL(4,1) NOT NULL DEFAULT 0,'
                 . ' `created_at` DATETIME NOT NULL,'
                 . ' PRIMARY KEY (`id`)'
                 . ') ENGINE=InnoDB DEFAULT CHARSET=utf8 COLLATE=utf8_unicode_ci'
             );
+
+            $coluna3 = $pdo->query("SHOW COLUMNS FROM `avaliacao_notas` LIKE 'nota_3'")->fetch();
+            if (!is_array($coluna3)) {
+                $pdo->exec('ALTER TABLE `avaliacao_notas` ADD `nota_3` DECIMAL(4,1) NOT NULL DEFAULT 0');
+            } else {
+                $pdo->exec('UPDATE `avaliacao_notas` SET `nota_3` = 0 WHERE `nota_3` IS NULL');
+                $pdo->exec('ALTER TABLE `avaliacao_notas` MODIFY `nota_3` DECIMAL(4,1) NOT NULL DEFAULT 0');
+            }
 
             // Aceita notas fracionadas (ex.: 7.5). Converte instalações antigas
             // que guardavam as notas como inteiros.

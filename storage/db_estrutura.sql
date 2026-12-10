@@ -3,7 +3,7 @@
 -- https://www.phpmyadmin.net/
 --
 -- Host: localhost:3306
--- Tempo de geração: 07/12/2026 às 19:43
+-- Tempo de geração: 10/12/2026 às 14:47
 -- Versão do servidor: 5.7.44-48
 -- Versão do PHP: 8.4.28
 
@@ -93,6 +93,18 @@ CREATE TABLE `avaliacao` (
 -- --------------------------------------------------------
 
 --
+-- Estrutura para tabela `avaliacao_criterio`
+--
+
+CREATE TABLE `avaliacao_criterio` (
+  `id` int(11) NOT NULL,
+  `avaliacao_id` int(11) NOT NULL,
+  `criterio` tinyint(1) NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8 COLLATE=utf8_unicode_ci;
+
+-- --------------------------------------------------------
+
+--
 -- Estrutura para tabela `avaliacao_notas`
 --
 
@@ -102,6 +114,7 @@ CREATE TABLE `avaliacao_notas` (
   `id_aluno` int(11) NOT NULL,
   `nota_1` decimal(4,1) NOT NULL,
   `nota_2` decimal(4,1) DEFAULT NULL,
+  `nota_3` decimal(4,1) NOT NULL DEFAULT '0.0',
   `created_at` datetime NOT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8 COLLATE=utf8_unicode_ci;
 
@@ -1367,6 +1380,12 @@ ALTER TABLE `avaliacao`
   ADD PRIMARY KEY (`id`);
 
 --
+-- Índices de tabela `avaliacao_criterio`
+--
+ALTER TABLE `avaliacao_criterio`
+  ADD PRIMARY KEY (`id`);
+
+--
 -- Índices de tabela `avaliacao_notas`
 --
 ALTER TABLE `avaliacao_notas`
@@ -1896,6 +1915,12 @@ ALTER TABLE `alunos`
 -- AUTO_INCREMENT de tabela `avaliacao`
 --
 ALTER TABLE `avaliacao`
+  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT;
+
+--
+-- AUTO_INCREMENT de tabela `avaliacao_criterio`
+--
+ALTER TABLE `avaliacao_criterio`
   MODIFY `id` int(11) NOT NULL AUTO_INCREMENT;
 
 --

@@ -48,6 +48,62 @@ final class AvaliacaoController extends Controller
         ], 'admin');
     }
 
+    public function criterio(): void
+    {
+        $this->guard('inserir');
+
+        $avaliacao = $this->buscarAvaliacao((int) ($_GET['id'] ?? 0));
+        if ($avaliacao === null) {
+            return;
+        }
+
+        $this->render('pages/admin/avaliacao/criterio', [
+            'title' => 'Critério da Avaliação',
+            'currentRoute' => self::ROTA,
+            'avaliacao' => $avaliacao,
+            'criterioAtual' => $this->service->criterio((int) ($avaliacao['id'] ?? 0)),
+        ], 'admin');
+    }
+
+    public function salvarCriterio(): void
+    {
+        $this->guard('inserir');
+
+        $idAvaliacao = (int) $this->input('id_avaliacao', 0);
+        $criterio = (int) $this->input('criterio', 0);
+
+        $avaliacao = $this->buscarAvaliacao($idAvaliacao);
+        if ($avaliacao === null) {
+            return;
+        }
+
+        $redirect = self::ROTA . '/' . $idAvaliacao . '/criterio';
+
+        if ($criterio < 1 || $criterio > 3) {
+            Session::setFlash('flash', 'Selecione um critério válido (1, 2 ou 3).');
+            $this->redirect($redirect);
+            return;
+        }
+
+        $id = $this->service->salvarCriterio($idAvaliacao, $criterio);
+        if ($id <= 0) {
+            $erro = $this->service->lastError();
+            Session::setFlash(
+                'flash',
+                $erro !== null && $erro !== ''
+                    ? 'Erro ao salvar o critério: ' . $erro
+                    : 'Não foi possível salvar o critério.'
+            );
+            $this->redirect($redirect);
+            return;
+        }
+
+        $this->logService->log('criar', 'avaliacao_criterio', $id, 'Critério ' . $criterio . ' definido para a avaliação ' . $idAvaliacao . '.');
+
+        Session::setFlash('flash', 'Critério salvo com sucesso.');
+        $this->redirect(self::ROTA);
+    }
+
     public function ajaxDisciplinas(): void
     {
         if (!$this->auth->hasPermission(self::ROTA, 'inserir')) {
@@ -69,10 +125,13 @@ final class AvaliacaoController extends Controller
             return;
         }
 
+        $criterio = (int) ($avaliacao['criterio'] ?? 0);
+
         $this->render('pages/admin/avaliacao/lancar', [
             'title' => 'Lançar Notas',
             'currentRoute' => self::ROTA,
             'avaliacao' => $avaliacao,
+            'criterio' => in_array($criterio, [1, 2, 3], true) ? $criterio : null,
             'alunos' => $this->service->alunosComNotas((int) ($avaliacao['id'] ?? 0)),
         ], 'admin');
     }
@@ -85,10 +144,20 @@ final class AvaliacaoController extends Controller
         $idAluno = (int) $this->input('id_aluno', 0);
         $nota1 = $this->parseNota($this->input('nota_1', null));
         $nota2 = $this->parseNota($this->input('nota_2', null));
+        $nota3 = $this->parseNota($this->input('nota_3', null));
 
         $avaliacao = $this->buscarAvaliacao($idAvaliacao);
         if ($avaliacao === null) {
             return;
+        }
+
+        $criterio = (int) ($avaliacao['criterio'] ?? 0);
+        $criterio = in_array($criterio, [1, 2, 3], true) ? $criterio : 1;
+        if ($criterio < 2) {
+            $nota2 = null;
+        }
+        if ($criterio < 3) {
+            $nota3 = 0.0;
         }
 
         $redirect = self::ROTA . '/' . $idAvaliacao . '/lancar';
@@ -99,8 +168,10 @@ final class AvaliacaoController extends Controller
             return;
         }
 
-        if ($nota1 === null || $nota1 < 0 || $nota1 > 10 || ($nota2 !== null && ($nota2 < 0 || $nota2 > 10))) {
-            Session::setFlash('flash', 'Informe a nota 1 e, se for o caso, a nota 2 entre 0 e 10.');
+        if ($nota1 === null || $nota1 < 0 || $nota1 > 10
+            || ($nota2 !== null && ($nota2 < 0 || $nota2 > 10))
+            || ($nota3 !== null && ($nota3 < 0 || $nota3 > 10))) {
+            Session::setFlash('flash', 'Informe a nota 1 entre 0 e 10; as demais notas são opcionais.');
             $this->redirect($redirect);
             return;
         }
@@ -111,7 +182,7 @@ final class AvaliacaoController extends Controller
             return;
         }
 
-        $idNota = $this->service->salvarNota($idAvaliacao, $idAluno, $nota1, $nota2);
+        $idNota = $this->service->salvarNota($idAvaliacao, $idAluno, $nota1, $nota2, $nota3);
 
         if ($idNota <= 0) {
             $erro = $this->service->lastError();

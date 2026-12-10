@@ -345,6 +345,8 @@ return static function (Router $router): void {
     $router->get('/admin/avaliacoes/disciplinas', [AvaliacaoController::class, 'ajaxDisciplinas']);
     $router->get('/admin/avaliacoes/{id}/lancar', [AvaliacaoController::class, 'lancar']);
     $router->get('/admin/avaliacoes/{id}/notas', [AvaliacaoController::class, 'notas']);
+    $router->get('/admin/avaliacoes/{id}/criterio', [AvaliacaoController::class, 'criterio']);
+    $router->post('/admin/avaliacoes/criterio/salvar', [AvaliacaoController::class, 'salvarCriterio']);
     $router->post('/admin/avaliacoes/salvar-notas', [AvaliacaoController::class, 'salvarNotas']);
     $router->post('/admin/avaliacoes/salvar', [AvaliacaoController::class, 'salvar']);
 
