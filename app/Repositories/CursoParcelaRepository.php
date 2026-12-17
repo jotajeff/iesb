@@ -110,7 +110,8 @@ final class CursoParcelaRepository
 
             if (array_key_exists('status', $data)) {
                 $fields[] = 'status = :status';
-                $params[':status'] = (string) $data['status'];
+                $status = trim((string) $data['status']);
+                $params[':status'] = $status !== '' ? $status : 'PENDENTE';
             }
 
             if ($fields === []) {
@@ -377,6 +378,7 @@ final class CursoParcelaRepository
                     LEFT JOIN cursos c ON c.id = cp.id_curso
                     LEFT JOIN turmas t ON t.id = cp.id_turma
                     WHERE cp.ativo = 1
+                      AND cp.status <> \'CANCELADO\'
                       AND (
                           cp.id_aluno = :id_aluno
                           OR (
@@ -415,7 +417,9 @@ final class CursoParcelaRepository
 
             $stmt = $pdo->prepare('SELECT cp.*
                                    FROM curso_parcela cp
-                                   WHERE cp.id_acordo_pagamento = :id_acordo AND cp.ativo = 1
+                                   WHERE cp.id_acordo_pagamento = :id_acordo
+                                     AND cp.ativo = 1
+                                     AND cp.status <> \'CANCELADO\'
                                    ORDER BY cp.numero_parcela ASC');
             $stmt->bindValue(':id_acordo', $idAcordo, PDO::PARAM_INT);
             $stmt->execute();
@@ -442,6 +446,7 @@ final class CursoParcelaRepository
                                      AND cp.id_pagamento = :id_pagamento
                                      AND cp.id_curso = :id_curso
                                      AND cp.ativo = 1
+                                     AND cp.status <> \'CANCELADO\'
                                    ORDER BY cp.numero_parcela ASC');
             $stmt->bindValue(':id_aluno', $idAluno, PDO::PARAM_INT);
             $stmt->bindValue(':id_pagamento', $idPagamento, PDO::PARAM_INT);
@@ -452,6 +457,45 @@ final class CursoParcelaRepository
             return is_array($rows) ? $rows : [];
         } catch (\Throwable $e) {
             error_log('[CURSO_PARCELA] Erro em listByInscricao: ' . $e->getMessage());
+            return [];
+        }
+    }
+
+    /**
+     * Retorna o histórico completo da inscrição, inclusive parcelas inativas.
+     * Parcelas canceladas não podem ser consideradas inexistentes por rotinas
+     * automáticas de geração.
+     */
+    public function listByInscricaoHistorico(int $idAluno, int $idPagamento, int $idCurso, int $idMatricula = 0): array
+    {
+        try {
+            $pdo = Database::connection();
+            if (!$pdo instanceof PDO) {
+                return [];
+            }
+
+            $sql = 'SELECT cp.*
+                    FROM curso_parcela cp
+                    WHERE cp.id_aluno = :id_aluno
+                      AND cp.id_pagamento = :id_pagamento
+                      AND cp.id_curso = :id_curso';
+            $params = [
+                ':id_aluno' => $idAluno,
+                ':id_pagamento' => $idPagamento,
+                ':id_curso' => $idCurso,
+            ];
+            if ($idMatricula > 0) {
+                $sql .= ' AND cp.id_matricula = :id_matricula';
+                $params[':id_matricula'] = $idMatricula;
+            }
+            $sql .= ' ORDER BY cp.numero_parcela ASC, cp.id ASC';
+
+            $stmt = $pdo->prepare($sql);
+            $stmt->execute($params);
+            $rows = $stmt->fetchAll();
+            return is_array($rows) ? $rows : [];
+        } catch (\Throwable $e) {
+            error_log('[CURSO_PARCELA] Erro em listByInscricaoHistorico: ' . $e->getMessage());
             return [];
         }
     }
@@ -473,6 +517,7 @@ final class CursoParcelaRepository
                                    WHERE cp.id_aluno = :id_aluno
                                      AND cp.id_matricula = :id_matricula
                                      AND cp.ativo = 1
+                                     AND cp.status <> \'CANCELADO\'
                                    ORDER BY cp.numero_parcela ASC, cp.id ASC');
             $stmt->execute([':id_aluno' => $idAluno, ':id_matricula' => $idMatricula]);
             $rows = $stmt->fetchAll();

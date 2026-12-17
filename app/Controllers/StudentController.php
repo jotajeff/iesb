@@ -164,6 +164,7 @@ final class StudentController extends Controller
                     . ' LEFT JOIN cursos c ON c.id = cp.id_curso'
                     . ' WHERE cp.id_aluno = :id_aluno'
                     . ' AND cp.status IN (\'PENDENTE\', \'AGUARDANDO\')'
+                    . " AND cp.status <> 'CANCELADO'"
                     . ' AND cp.ativo = 1'
                     . ' AND cp.data_vencimento BETWEEN CURDATE() AND DATE_ADD(CURDATE(), INTERVAL 10 DAY)'
                     . ' ORDER BY cp.data_vencimento ASC'
@@ -232,7 +233,7 @@ final class StudentController extends Controller
                     . ' FROM curso_parcela cp'
                     . ' LEFT JOIN cursos c ON c.id = cp.id_curso'
                     . ' WHERE cp.id_aluno = :aluno AND cp.ativo = 1'
-                    . " AND cp.status NOT IN ('RECEBIDO', 'CONFIRMADO')"
+                    . " AND cp.status NOT IN ('RECEBIDO', 'CONFIRMADO', 'CANCELADO')"
                     . ' AND cp.data_vencimento IS NOT NULL AND cp.data_vencimento < CURDATE()'
                     . ' ORDER BY cp.data_vencimento ASC'
                 );
@@ -641,6 +642,190 @@ $stmt = $pdo->prepare(
         ], 'aluno');
     }
 
+    public function materiais(): void
+    {
+        if (!$this->auth->checkRole('aluno')) {
+            Session::setFlash('flash', 'Faça login como aluno para acessar os materiais.');
+            $this->redirect('/aluno/login');
+        }
+
+        $user = Session::get('user');
+        $studentId = (int) ($user['id'] ?? 0);
+
+        $cursos = [];
+        foreach ($this->alunoService->cursosDoAluno($studentId) as $curso) {
+            $idCurso = (int) ($curso['curso_id'] ?? 0);
+            if ($idCurso <= 0) {
+                continue;
+            }
+            if (!isset($cursos[$idCurso])) {
+                $cursos[$idCurso] = [
+                    'id' => $idCurso,
+                    'nome' => (string) ($curso['curso_nome'] ?? 'Curso'),
+                    'turmas' => [],
+                ];
+            }
+            $idTurma = (int) ($curso['turma_id'] ?? 0);
+            if ($idTurma > 0) {
+                $cursos[$idCurso]['turmas'][$idTurma] = (string) ($curso['turma_nome'] ?? '');
+            }
+        }
+
+        $cursoId = (int) ($_GET['curso_id'] ?? 0);
+        if ($cursoId <= 0 || !isset($cursos[$cursoId])) {
+            $cursoId = (int) (array_key_first($cursos) ?? 0);
+        }
+
+        $tipos = ['todos', 'video', 'drive', 'excel', 'doc', 'link'];
+        $tipoFiltro = (string) ($_GET['tipo'] ?? 'todos');
+        if (!in_array($tipoFiltro, $tipos, true)) {
+            $tipoFiltro = 'todos';
+        }
+        $disciplinaBruta = trim((string) ($_GET['disciplina_id'] ?? ''));
+        $disciplinaFiltro = ctype_digit($disciplinaBruta) ? (int) $disciplinaBruta : -1;
+
+        $materiais = $cursoId > 0
+            ? $this->materiaisDoCurso($studentId, array_keys($cursos[$cursoId]['turmas']))
+            : [];
+
+        $disciplinas = [];
+        $pdoDisciplinas = Database::connection();
+        if ($pdoDisciplinas instanceof \PDO && $cursoId > 0) {
+            try {
+                $stmtDisciplinas = $pdoDisciplinas->prepare(
+                    'SELECT id, nome FROM disciplina WHERE id_curso = :id_curso AND ativo = 1 ORDER BY ordem ASC, nome ASC'
+                );
+                $stmtDisciplinas->execute([':id_curso' => $cursoId]);
+                foreach ($stmtDisciplinas->fetchAll() ?: [] as $disciplina) {
+                    $disciplinas[(int) ($disciplina['id'] ?? 0)] = (string) ($disciplina['nome'] ?? 'Disciplina');
+                }
+            } catch (\Throwable $e) {
+                error_log('[STUDENT MATERIAIS] Erro ao listar disciplinas: ' . $e->getMessage());
+            }
+        }
+        foreach ($materiais as $material) {
+            $idDisciplina = (int) ($material['id_disciplina'] ?? 0);
+            $disciplinas[$idDisciplina] = $idDisciplina > 0
+                ? (string) ($material['disciplina_nome'] ?? $disciplinas[$idDisciplina] ?? 'Disciplina')
+                : 'Secretaria';
+        }
+        uksort($disciplinas, static fn (int $a, int $b): int => $a === 0 ? -1 : ($b === 0 ? 1 : strcmp((string) $disciplinas[$a], (string) $disciplinas[$b])));
+
+        if ($disciplinaFiltro >= 0 && !isset($disciplinas[$disciplinaFiltro])) {
+            $disciplinaFiltro = -1;
+        }
+
+        $materiaisFiltrados = array_values(array_filter(
+            $materiais,
+            static function (array $material) use ($disciplinaFiltro, $tipoFiltro): bool {
+                if ($disciplinaFiltro >= 0 && (int) ($material['id_disciplina'] ?? 0) !== $disciplinaFiltro) {
+                    return false;
+                }
+
+                return $tipoFiltro === 'todos' || (string) ($material['tipo'] ?? '') === $tipoFiltro;
+            }
+        ));
+
+        $this->render('pages/aluno/materiais', [
+            'title' => 'Materiais',
+            'currentRoute' => '/aluno/materiais',
+            'cursos' => $cursos,
+            'cursoSelecionado' => $cursoId,
+            'disciplinas' => $disciplinas,
+            'disciplinaSelecionada' => $disciplinaFiltro,
+            'tipos' => $tipos,
+            'tipoSelecionado' => $tipoFiltro,
+            'materiais' => $materiaisFiltrados,
+        ], 'aluno');
+    }
+
+    /** @param array<int, int> $turmaIds */
+    private function materiaisDoCurso(int $studentId, array $turmaIds): array
+    {
+        $turmaIds = array_values(array_filter(
+            array_map('intval', $turmaIds),
+            static fn (int $id): bool => $id > 0
+        ));
+        if ($turmaIds === []) {
+            return [];
+        }
+
+        $pdo = Database::connection();
+        if (!$pdo instanceof \PDO) {
+            return [];
+        }
+
+        $parametros = [];
+        $marcadores = [];
+        foreach ($turmaIds as $indice => $idTurma) {
+            $marcador = ':turma' . $indice;
+            $marcadores[] = $marcador;
+            $parametros[$marcador] = $idTurma;
+        }
+        $listaTurmas = implode(', ', $marcadores);
+
+        try {
+            $stmt = $pdo->prepare(
+                'SELECT m.id, m.titulo, m.link, m.tipo, m.extra, m.id_disciplina, m.created_at,'
+                . ' d.nome AS disciplina_nome'
+                . ' FROM material m'
+                . ' LEFT JOIN disciplina d ON d.id = m.id_disciplina'
+                . ' WHERE m.id_fk IN (' . $listaTurmas . ') AND m.ativo = 1'
+                . ' ORDER BY m.id_disciplina ASC, d.nome ASC, m.created_at DESC'
+            );
+            $stmt->execute($parametros);
+            $materiais = $stmt->fetchAll() ?: [];
+
+            $stmtLinks = $pdo->prepare(
+                'SELECT lin.id, lin.titulo, lin.link, \'link\' AS tipo, lin.extra, lin.id_disciplina, lin.created_at,'
+                . ' d.nome AS disciplina_nome'
+                . ' FROM link lin'
+                . ' LEFT JOIN disciplina d ON d.id = lin.id_disciplina'
+                . ' WHERE lin.id_fk IN (' . $listaTurmas . ') AND lin.ativo = 1'
+                . ' ORDER BY lin.id_disciplina ASC, d.nome ASC, lin.created_at DESC'
+            );
+            $stmtLinks->execute($parametros);
+            $links = $stmtLinks->fetchAll() ?: [];
+
+            $materiais = array_merge($materiais, $links);
+
+            $visualizados = [];
+            $stmtLogs = $pdo->prepare(
+                'SELECT entidade_id FROM logs_auditoria'
+                . ' WHERE usuario_id = :id_aluno AND perfil = \'aluno\''
+                . ' AND acao = \'visualizar\' AND sucesso = 1'
+                . ' AND entidade IN (\'video\', \'drive\', \'link\')'
+            );
+            $stmtLogs->execute([':id_aluno' => $studentId]);
+            foreach ($stmtLogs->fetchAll() ?: [] as $log) {
+                $visualizados[(int) ($log['entidade_id'] ?? 0)] = true;
+            }
+            foreach ($materiais as &$material) {
+                $material['visualizado'] = isset($visualizados[(int) ($material['id'] ?? 0)]) ? 1 : 0;
+            }
+            unset($material);
+
+            usort($materiais, static function (array $a, array $b): int {
+                $da = (int) ($a['id_disciplina'] ?? 0);
+                $db = (int) ($b['id_disciplina'] ?? 0);
+                if ($da !== $db) {
+                    return $da <=> $db;
+                }
+                $cmp = strcmp((string) ($a['disciplina_nome'] ?? ''), (string) ($b['disciplina_nome'] ?? ''));
+                if ($cmp !== 0) {
+                    return $cmp;
+                }
+
+                return strcmp((string) ($b['created_at'] ?? ''), (string) ($a['created_at'] ?? ''));
+            });
+
+            return $materiais;
+        } catch (\Throwable $e) {
+            error_log('[STUDENT MATERIAIS] Erro: ' . $e->getMessage());
+            return [];
+        }
+    }
+
     public function financeiro(): void
     {
         if (!$this->auth->checkRole('aluno')) {
@@ -689,6 +874,18 @@ $stmt = $pdo->prepare(
             }
             if (!in_array((string) ($parcela['status'] ?? ''), ['RECEBIDO', 'CONFIRMADO'], true)) {
                 continue;
+            }
+
+            // Matrículas criadas pelo administrativo têm o financeiro
+            // controlado pelo ERP. O portal do aluno não deve reconstruir
+            // parcelas removidas pela manutenção financeira, especialmente
+            // quando o registro cancelado foi removido fisicamente.
+            $idMatriculaParcela = (int) ($parcela['id_matricula'] ?? 0);
+            if ($idMatriculaParcela > 0) {
+                $matriculaAdministrativa = $this->alunoService->findMatriculaById($idMatriculaParcela);
+                if (strtoupper((string) ($matriculaAdministrativa['origem'] ?? '')) === 'ADMIN') {
+                    continue;
+                }
             }
 
             // Reconciliação: garante a matrícula quando o webhook foi interrompido.

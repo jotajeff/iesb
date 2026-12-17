@@ -388,7 +388,11 @@ final class FinanceiroController extends Controller
         $idParcela = (int) ($_GET['id'] ?? 0);
 
         $parcela = $idParcela > 0 ? $this->parcelaService->buscar($idParcela) : null;
-        if ($parcela === null || (int) ($parcela['id_aluno'] ?? 0) !== $studentId || (int) ($parcela['ativo'] ?? 1) !== 1) {
+        if ($parcela === null
+            || (int) ($parcela['id_aluno'] ?? 0) !== $studentId
+            || (int) ($parcela['ativo'] ?? 1) !== 1
+            || strtoupper((string) ($parcela['status'] ?? '')) === 'CANCELADO'
+        ) {
             Session::setFlash('flash', 'Parcela não encontrada.');
             $this->redirect('/aluno/financeiro');
             return;
@@ -530,14 +534,33 @@ final class FinanceiroController extends Controller
         $billingType = $billingTypeMap[$forma] ?? 'PIX';
         $descricao = $nomeCurso . ' - ' . $numeroParcela . 'ª parcela de ' . $totalParcelas;
 
-        $cobranca = $asaas->criarCobranca([
-            'customer_id' => $clienteId,
-            'billing_type' => $billingType,
-            'value' => $valor,
-            'description' => $descricao,
-            'external_reference' => (string) $idParcela,
-            'due_date' => $vencimento !== '' ? $vencimento : null,
-        ]);
+        $paymentIdExistente = trim((string) ($parcela['asaas_payment'] ?? ''));
+        $cobranca = $paymentIdExistente !== '' ? $asaas->buscarCobranca($paymentIdExistente) : null;
+        if ($paymentIdExistente !== '' && !is_array($cobranca)) {
+            // Não crie uma segunda cobrança se o Asaas estiver temporariamente
+            // indisponível. Mantém o vínculo existente e usa os dados locais.
+            $cobranca = [
+                'id' => $paymentIdExistente,
+                'invoiceUrl' => (string) ($parcela['invoice_url'] ?? ''),
+                'bankSlipUrl' => (string) ($parcela['bank_slip_url'] ?? ''),
+                'status' => 'PENDING',
+            ];
+        }
+        $statusCobranca = strtoupper((string) ($cobranca['status'] ?? ''));
+        $statusFinais = ['RECEIVED', 'CONFIRMED', 'REFUNDED', 'RECEIVED_IN_CASH', 'DELETED', 'CANCELLED'];
+
+        // Reutiliza a cobrança já criada no Asaas. Criar outra aqui faria o
+        // aluno receber duas cobranças para a mesma parcela.
+        if (!is_array($cobranca) || in_array($statusCobranca, $statusFinais, true)) {
+            $cobranca = $asaas->criarCobranca([
+                'customer_id' => $clienteId,
+                'billing_type' => $billingType,
+                'value' => $valor,
+                'description' => $descricao,
+                'external_reference' => (string) $idParcela,
+                'due_date' => $vencimento !== '' ? $vencimento : null,
+            ]);
+        }
 
         $invoiceUrl = (string) ($cobranca['invoiceUrl'] ?? '');
         $bankSlipUrl = (string) ($cobranca['bankSlipUrl'] ?? '');

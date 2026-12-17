@@ -1,4 +1,6 @@
-  AOS.init({ duration: 700, easing: "ease-out-cubic", once: true, offset: 80 });
+  if (typeof AOS !== "undefined") {
+    AOS.init({ duration: 700, easing: "ease-out-cubic", once: true, offset: 80 });
+  }
 
   const scrollTopBtn = document.getElementById("scrollTop");
   window.addEventListener("scroll", () => {
@@ -54,3 +56,33 @@
       this.reset();
     });
   }
+
+  (function () {
+    const themeToggle = document.getElementById("themeToggle");
+    if (!themeToggle) return;
+
+    const themeIcon = document.getElementById("themeToggleIcon");
+    const chaveTema = "alunoTema";
+    let temaAtual = document.documentElement.getAttribute("data-bs-theme") === "dark" ? "dark" : "light";
+
+    function aplicarIcone() {
+      const escuro = temaAtual === "dark";
+      if (themeIcon) {
+        themeIcon.className = "bi " + (escuro ? "bi-sun-fill" : "bi-moon-stars-fill") + " toggle-icon";
+      }
+      const rotulo = escuro ? "Ativar tema claro" : "Ativar tema escuro";
+      themeToggle.setAttribute("aria-label", rotulo);
+      themeToggle.title = rotulo;
+    }
+
+    aplicarIcone();
+
+    themeToggle.addEventListener("click", function () {
+      temaAtual = temaAtual === "dark" ? "light" : "dark";
+      document.documentElement.setAttribute("data-bs-theme", temaAtual);
+      try {
+        localStorage.setItem(chaveTema, temaAtual);
+      } catch (e) {}
+      aplicarIcone();
+    });
+  })();

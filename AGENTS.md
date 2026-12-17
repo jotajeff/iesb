@@ -95,8 +95,10 @@ Não há testes, linting, typecheck ou CI.
 
 ## Frontend
 
-- Bootstrap 5, tema via CSS vars em `public/assets/css/app.css`.
-- JS vanilla em `public/assets/js/app.js`.
+- Bootstrap 5, tema via CSS vars em `public/assets/css/app.css` (`[data-bs-theme="light"]` / `[data-bs-theme="dark"]`).
+- JS vanilla em `public/assets/js/app.js` — sempre proteger globals externos (ex.: `typeof AOS !== "undefined"`; o AOS só é carregado no layout público, então um `AOS.init()` direto quebra o restante do arquivo no portal do aluno).
+- Toggle claro/escuro do portal aluno: botão `#themeToggle` em `aluno_topo.php` (ícone lua/sol), preferência em `localStorage.alunoTema`, aplicada por script no `<head>` antes do CSS para evitar flash; alternância em `app.js`.
+- No dark mode, `[data-bs-theme="dark"] .bg-white` em `app.css` força `background-color: var(--bg-card) !important` e `color: var(--text-primary)` — necessário porque `.bg-white` do Bootstrap usa `!important` e sobrepõe o `background: var(--bg-card)` inline dos cards (títulos claros sobre fundo branco).
 - CDN: Bootstrap Icons, AOS, Quill.js.
 - Uploads → `public/assets/img/cursos/`, `public/assets/img/professor/`, `public/assets/img/banner/`.
 
@@ -206,11 +208,11 @@ Não há testes, linting, typecheck ou CI.
 
 ## Portal Aluno
 
-- **Layout**: `aluno_topo.php` (menu com Secretaria: Perfil, Endereço, **Documentos** → subitens *Aluno* `/aluno/documentos` e *Secretaria* `/aluno/secretaria`, Protocolos, divider, Chamadas, Avaliações, Calendário), `aluno_footer.php` (fixo ao fundo via `</main>` correto no `aluno.php`).
+- **Layout**: `aluno_topo.php` (itens top-level: Dashboard, Meus Cursos, **Material** `/aluno/materiais` com `bi-folder2`, Financeiro, Logs; dropdown Secretaria: Perfil, Endereço, **Documentos** → subitens *Aluno* `/aluno/documentos` e *Secretaria* `/aluno/secretaria`, Protocolos, divider, Chamadas, Avaliações, Calendário, Notificações), `aluno_footer.php` (fixo ao fundo via `</main>` correto no `aluno.php`).
 - **Dashboard**: documentos pendentes, aviso endereço, aviso parcela, chamada aberta, banners, cards (cursos matriculados, notificações), grid "Amplie Seus Conhecimentos", notícias, rodapé com horário do servidor.
 - **Chamadas**: página dedicada (`/aluno/chamadas`) com chamada aberta + histórico completo (presença e ausentes futuras = "Agendada").
 - **Avaliações**: página `/aluno/avaliacoes` (`StudentController::avaliacoes`, view `pages/aluno/avaliacao.php`) agrupa notas por curso; o cabeçalho traz Nota 1/2/3 conforme os critérios das avaliações do aluno. Cada linha exibe apenas as notas aplicáveis ao seu critério ("Aguardando" quando vazias, "—" quando não se aplica) e a média calculada sobre essas notas ("Em andamento" até todas serem lançadas); badge verde para média ≥ 6 e vermelho abaixo disso.
-- **Financeiro**: `/aluno/financeiro` (view `pages/aluno/financeiro.php`) agrupa parcelas por curso. Quando `authUser.id === 97` (`id_aluno`), a view exibe o alerta **Em manutenção** e aplica a classe `financeiro-em-manutencao`: todo o quadro fica em tons de cinza (`filter: grayscale(1)`, `opacity: .55`) com `pointer-events: none`, e o botão **Pagar** vira `<button disabled>` (sem link). É uma trava **apenas visual** na view — o controller/rota `/financeiro/parcela/{id}` não é bloqueado.
+- **Materiais**: página dedicada `/aluno/materiais` (`StudentController::materiais`, view `pages/aluno/materiais.php`), independente da aba Materiais de `pages/aluno/show.php` (que permanece). O aluno seleciona um curso matriculado e filtra por disciplina e tipo (`video`/`drive`/`excel`/`doc`/`link`); a listagem mistura `material` (`id_fk` = turma da matrícula) e `link`, agrupada por disciplina com Secretaria primeiro. A coluna **Visualizado** usa `bi-check2-square` em `text-success`/`text-danger` conforme exista log em `logs_auditoria` (`perfil='aluno'`, `acao='visualizar'`, `sucesso=1`, `entidade IN ('video','drive','link')`, `entidade_id` = id do recurso). As opções de disciplina vêm de `disciplina.id_curso` + disciplinas presentes nos materiais; ao trocar de curso os filtros são resetados.
 - **Calendário**: grade mensal por ano (apenas meses com aulas), dias de aula em badge preto, indicadores de presença/ausência (cores do sistema) — aulas futuras sem indicador.
 - **Vídeo**: `/aluno/video?id=` registra acesso em `logs_auditoria` (`acao='visualizar'`, `entidade='video'`). Botão **Marcar vídeo como visto** → `POST /aluno/video/confirmar`: idempotente, insere em `visualizacao` (`ativo=1`, IP) e log `confirmar`.
 - **Professor**: foto via tabela `imagem` (`tabela_fk='usuarios'`), titulação exibida, cards com nome + titulação.

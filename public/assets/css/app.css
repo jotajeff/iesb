@@ -62,6 +62,11 @@
   --btn-text: #4d4f4e;
 }
 
+[data-bs-theme="dark"] .bg-white {
+  background-color: var(--bg-card) !important;
+  color: var(--text-primary);
+}
+
 /* ============================================
            RESET E BASE
            ============================================ */

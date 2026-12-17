@@ -240,6 +240,18 @@ final class AsaasService
         return $this->lastError === null;
     }
 
+    /** @return array<string, mixed>|null */
+    public function buscarCobranca(string $paymentId): ?array
+    {
+        $paymentId = trim($paymentId);
+        if ($paymentId === '') {
+            return null;
+        }
+
+        $response = $this->request('GET', '/payments/' . rawurlencode($paymentId));
+        return is_array($response) ? $response : null;
+    }
+
     public function atualizarDataVencimento(string $paymentId, string $novaData): bool
     {
         $paymentId = trim($paymentId);

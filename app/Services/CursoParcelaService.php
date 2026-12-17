@@ -43,6 +43,12 @@ final class CursoParcelaService
         return $this->repository->listByInscricao($idAluno, $idPagamento, $idCurso);
     }
 
+    /** @return array<int, array<string, mixed>> */
+    public function listarHistoricoPorInscricao(int $idAluno, int $idPagamento, int $idCurso, int $idMatricula = 0): array
+    {
+        return $this->repository->listByInscricaoHistorico($idAluno, $idPagamento, $idCurso, $idMatricula);
+    }
+
     public function listarPorMatricula(int $idAluno, int $idMatricula): array
     {
         return $this->repository->listByMatricula($idAluno, $idMatricula);
@@ -80,11 +86,14 @@ final class CursoParcelaService
         $idAluno = (int) ($parcelaOrigem['id_aluno'] ?? 0);
         $idPagamento = (int) ($parcelaOrigem['id_pagamento'] ?? 0);
         $idCurso = (int) ($parcelaOrigem['id_curso'] ?? 0);
+        $idMatricula = (int) ($parcelaOrigem['id_matricula'] ?? 0);
         if ($idAluno <= 0 || $idPagamento <= 0 || $idCurso <= 0) {
             return 0;
         }
 
-        $existentes = $this->listarPorInscricao($idAluno, $idPagamento, $idCurso);
+        // Inclui parcelas canceladas: cancelamento administrativo é uma
+        // decisão explícita e não deve ser desfeito pelo painel do aluno.
+        $existentes = $this->listarHistoricoPorInscricao($idAluno, $idPagamento, $idCurso, $idMatricula);
         $numerosExistentes = array_map(
             static fn (array $p): int => (int) ($p['numero_parcela'] ?? 0),
             $existentes
@@ -92,7 +101,6 @@ final class CursoParcelaService
 
         $dataBase = (string) ($parcelaOrigem['data_vencimento'] ?? date('Y-m-d'));
         $valorParcela = (float) ($parcelaOrigem['valor'] ?? 0);
-        $idMatricula = (int) ($parcelaOrigem['id_matricula'] ?? 0);
         $idTurma = isset($parcelaOrigem['id_turma']) ? (int) $parcelaOrigem['id_turma'] : 0;
         $descricao = (string) ($parcelaOrigem['descricao_pagamento'] ?? '');
 

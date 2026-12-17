@@ -70,7 +70,7 @@
         </div>
         <hr class="my-4">
         <h5 class="mb-3"><i class="bi bi-cash-coin me-2"></i>Financeiro da matrícula</h5>
-        <p class="text-muted small">A primeira parcela será lançada como paga. Escolha como as parcelas restantes serão tratadas.</p>
+        <p class="text-muted small">A primeira parcela será lançada como paga. Escolha como as parcelas restantes serão tratadas. Se houver negociação posterior de valores ou vencimentos, use a manutenção financeira do aluno para cancelar o bloco pendente e criar o novo bloco.</p>
         <div class="row g-3">
           <div class="col-12">
             <label for="tipo_financeiro" class="form-label">Forma de tratamento financeiro <span class="text-danger">*</span>
@@ -247,15 +247,15 @@
         <p class="text-muted small mb-3">Entenda o que cada opção faz com as parcelas após a primeira (paga):</p>
         <div class="d-flex gap-3 mb-3">
           <span class="badge bg-primary rounded-pill align-self-start mt-1">Opção 1</span>
-          <span>Primeira paga, demais geradas automaticamente no painel financeiro do aluno.</span>
+          <span>Primeira paga; as demais são criadas e cobradas individualmente no Asaas.</span>
         </div>
         <div class="d-flex gap-3 mb-3">
           <span class="badge bg-primary rounded-pill align-self-start mt-1">Opção 2</span>
-          <span>Primeira paga, demais, a forma de pagamento será decidida pelo aluno. Via link enviado para o mesmo.</span>
+          <span>Primeira paga; as demais ficam aguardando o aluno escolher cartão e recorrência pelo link enviado.</span>
         </div>
         <div class="d-flex gap-3">
           <span class="badge bg-primary rounded-pill align-self-start mt-1">Opção 3</span>
-          <span>Controle de parcelas fica a cargo do admin / IESB.</span>
+          <span>As demais ficam apenas no ERP, sem cobrança automática. O admin poderá negociá-las depois pela manutenção financeira.</span>
         </div>
       </div>
       <div class="modal-footer">

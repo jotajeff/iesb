@@ -415,7 +415,7 @@ final class TurmaRepository
         }
 
         try {
-            $sql = 'SELECT m.id, m.numero, m.id_aluno, m.id_curso, m.id_turma, m.ativo, m.data_matricula, m.status,'
+            $sql = 'SELECT m.id, m.numero, m.id_aluno, m.id_curso, m.id_turma, m.id_pagamento, m.origem, m.ativo, m.data_matricula, m.status,'
                  . ' a.nome AS aluno_nome, t.nome AS turma_nome, c.nome AS curso_nome'
                  . ' FROM matricula m'
                  . ' INNER JOIN alunos a ON a.id = m.id_aluno'

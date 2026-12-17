@@ -4,6 +4,16 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <script>
+    (function () {
+      try {
+        var tema = localStorage.getItem('alunoTema');
+        if (tema === 'dark' || tema === 'light') {
+          document.documentElement.setAttribute('data-bs-theme', tema);
+        }
+      } catch (e) {}
+    })();
+  </script>
   <title><?= htmlspecialchars((($title ?? '') !== '' ? $title . ' :: IESB' : 'Área do Aluno :: IESB'), ENT_QUOTES, 'UTF-8') ?></title>
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
   <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet" />
@@ -36,17 +46,17 @@
             </a>
           </li>
           <li class="nav-item">
+            <a class="nav-link <?= ($currentRoute ?? '') === '/aluno/materiais' ? 'active' : '' ?>" href="/aluno/materiais">
+              <i class="bi bi-folder2 me-1"></i>Material
+            </a>
+          </li>
+          <li class="nav-item">
             <a class="nav-link <?= ($currentRoute ?? '') === '/aluno/financeiro' ? 'active' : '' ?>" href="/aluno/financeiro">
               <i class="bi bi-cash-coin me-1"></i>Financeiro
             </a>
           </li>
-          <li class="nav-item">
-            <a class="nav-link <?= ($currentRoute ?? '') === '/aluno/notificacoes' ? 'active' : '' ?>" href="/aluno/notificacoes">
-              <i class="bi bi-bell me-1"></i>Notificações
-            </a>
-          </li>
           <li class="nav-item dropdown">
-            <a class="nav-link dropdown-toggle <?= in_array(($currentRoute ?? ''), ['/aluno/perfil', '/aluno/endereco', '/aluno/documentos', '/aluno/secretaria', '/aluno/protocolos', '/aluno/chamadas', '/aluno/avaliacoes'], true) ? 'active' : '' ?>" href="#" id="secretariaDropdown" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+            <a class="nav-link dropdown-toggle <?= in_array(($currentRoute ?? ''), ['/aluno/perfil', '/aluno/endereco', '/aluno/documentos', '/aluno/secretaria', '/aluno/protocolos', '/aluno/chamadas', '/aluno/avaliacoes', '/aluno/notificacoes'], true) ? 'active' : '' ?>" href="#" id="secretariaDropdown" role="button" data-bs-toggle="dropdown" aria-expanded="false">
               <i class="bi bi-person-badge me-1"></i>Secretaria
             </a>
             <ul class="dropdown-menu" aria-labelledby="secretariaDropdown">
@@ -96,6 +106,11 @@
                   <i class="bi bi-calendar3 me-1"></i>Calendário
                 </a>
               </li>
+              <li>
+                <a class="dropdown-item <?= ($currentRoute ?? '') === '/aluno/notificacoes' ? 'active' : '' ?>" href="/aluno/notificacoes">
+                  <i class="bi bi-bell me-1"></i>Notificações
+                </a>
+              </li>
             </ul>
           </li>
           <li class="nav-item">
@@ -105,6 +120,9 @@
           </li>
         </ul>
         <div class="d-flex align-items-center gap-2">
+          <button type="button" class="theme-toggle" id="themeToggle" aria-label="Alternar tema claro/escuro" title="Alternar tema claro/escuro">
+            <span class="toggle-ball"><i class="bi bi-moon-stars-fill toggle-icon" id="themeToggleIcon" aria-hidden="true"></i></span>
+          </button>
 
           <form method="post" action="/logout" class="d-inline">
             <button type="submit" class="btn btn-sm btn-outline-danger">

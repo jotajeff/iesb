@@ -394,6 +394,7 @@ return static function (Router $router): void {
     $router->get('/aluno/cursos', [StudentController::class, 'cursos']);
     $router->get('/aluno/financeiro', [StudentController::class, 'financeiro']);
     $router->get('/aluno/show', [StudentController::class, 'show']);
+    $router->get('/aluno/materiais', [StudentController::class, 'materiais']);
     $router->get('/aluno/professor', [StudentController::class, 'professor']);
     $router->get('/aluno/video', [StudentController::class, 'video']);
     $router->post('/aluno/video/confirmar', [StudentController::class, 'confirmarVisualizacaoVideo']);

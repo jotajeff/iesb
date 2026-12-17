@@ -1,7 +1,5 @@
 <?php
 $parcelasView = is_array($parcelas ?? null) ? $parcelas : [];
-$idAlunoLogado = (int) ($authUser['id'] ?? 0);
-$emManutencao = $idAlunoLogado === 97;
 $porCurso = [];
 foreach ($parcelasView as $parcela) {
     $idCurso = (int) ($parcela['id_curso'] ?? 0);
@@ -17,28 +15,8 @@ foreach ($parcelasView as $parcela) {
 }
 ?>
 
-<?php if ($emManutencao): ?>
-  <style>
-    .financeiro-em-manutencao,
-    .financeiro-em-manutencao * { pointer-events: none !important; }
-    .financeiro-em-manutencao .financeiro-conteudo,
-    .financeiro-em-manutencao .badge,
-    .financeiro-em-manutencao .btn { filter: grayscale(1); opacity: .55; }
-    .financeiro-em-manutencao .table { color: var(--text-secondary); }
-  </style>
-<?php endif; ?>
-
-<section class="py-4<?= $emManutencao ? ' financeiro-em-manutencao' : '' ?>" id="financeiro" style="margin-top: 20px;">
+<section class="py-4" id="financeiro" style="margin-top: 20px;">
   <div class="container">
-    <?php if ($emManutencao): ?>
-      <div class="alert alert-warning d-flex align-items-center gap-2 mb-3" role="alert" data-aos="fade-up">
-        <i class="bi bi-tools fs-5"></i>
-        <div>
-          <strong>Em manutenção</strong>
-          <div class="small mb-0">O financeiro está temporariamente indisponível. Acesse novamente em breve.</div>
-        </div>
-      </div>
-    <?php endif; ?>
     <div class="bg-white border rounded-3 p-4 shadow-sm financeiro-conteudo" style="background: var(--bg-card); border-color: var(--border-color);">
       <div class="d-flex align-items-center justify-content-between mb-4" data-aos="fade-up">
         <h4 class="mb-0"><i class="bi bi-cash-coin me-2"></i>Financeiro</h4>
@@ -97,7 +75,7 @@ foreach ($parcelasView as $parcela) {
               <table class="table table-striped table-sm align-middle mb-0">
                 <thead>
                   <tr>
-                    <th>Parcela</th>
+                    <th>Parcela / ID ERP</th>
                     <th>Vencimento</th>
                     <th>Valor</th>
                     <th>Situação</th>
@@ -131,6 +109,9 @@ foreach ($parcelasView as $parcela) {
                     ?>
                     <tr>
                       <td>
+                        <?php if ($parcelaId > 0): ?>
+                          <span class="text-muted small me-1" title="ID interno da parcela no ERP">#<?= $parcelaId ?></span>
+                        <?php endif; ?>
                         <?php if ($numero > 0): ?>
                           <span class="fw-semibold"><?= $numero ?>ª</span>
                           <?= $numero === 1 ? '<span class="badge bg-light text-dark border ms-1">Entrada</span>' : '' ?>
@@ -155,10 +136,6 @@ foreach ($parcelasView as $parcela) {
                             <span class="badge bg-info text-dark" title="Esta parcela será cobrada automaticamente no cartão de crédito">
                               <i class="bi bi-arrow-repeat me-1"></i>Cobrança automática
                             </span>
-                          <?php elseif ($emManutencao): ?>
-                            <button type="button" class="btn btn-secondary btn-sm" disabled>
-                              <i class="bi bi-credit-card me-1"></i>Pagar
-                            </button>
                           <?php else: ?>
                             <a class="btn btn-success btn-sm" href="/financeiro/parcela/<?= $parcelaId ?>">
                               <i class="bi bi-credit-card me-1"></i>Pagar

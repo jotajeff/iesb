@@ -795,7 +795,10 @@ final class AlunoController extends Controller
                     $asaas = new AsaasService();
                     $cliente = $asaas->criarCliente(['nome' => $aluno['nome'] ?? '', 'cpf' => $aluno['cpf'] ?? '', 'email' => $aluno['email'] ?? '', 'telefone' => $aluno['telefone'] ?? '']);
                     if ($cliente) {
-                        $parcelas = $this->parcelaService->listarPorInscricao($idAluno, $idPlano, (int) $turma['id_curso']);
+                        // Cobra somente as parcelas desta matrícula. Buscar por
+                        // aluno+plano+curso poderia incluir parcelas de outra
+                        // matrícula ativa do mesmo aluno.
+                        $parcelas = $this->parcelaService->listarPorMatricula($idAluno, $matriculaId);
                         $cobrancasCriadas = 0;
                         $cobrancasFalhas = 0;
                         foreach ($parcelas as $parcela) {
